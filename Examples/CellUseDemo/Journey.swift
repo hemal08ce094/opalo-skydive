@@ -1,0 +1,152 @@
+// Copyright © 2026 Hemal Modi. All rights reserved.
+
+import Foundation
+import FoundationModels
+
+/// A request that needs information from one or more places before it can be
+/// answered: “compare the quotation in Gmail with the one in Mail”.
+struct Journey: Equatable, Sendable {
+    struct Stop: Equatable, Sendable { let app: InstalledApp, search: String, place: Int }
+    struct Note: Sendable { let title: String, text: String }
+    let stops: [Stop]
+    let question: String
+
+    private static let signs = ["compare","comparison","difference","differences","better","best","cheaper","cheapest","versus","vs","summarise","summarize","summary",
+        "which one","which is","find out","work out","how much did","how much is","total","add up","check whether","check if","tell me what","tell me about","tell me which"]
+
+    static func applies(_ request: String, _ apps: [InstalledApp]) -> Bool {
+        let said = request.plain
+        return signs.contains { said.hasWords(of:$0) } && !mentioned(request,apps).isEmpty
+    }
+
+    /// Installed apps named in the request, in the order they were said. “In Gmail”
+    /// names an app; “my last Amazon order” doesn’t.
+    static func mentioned(_ request: String, _ apps: [InstalledApp]) -> [InstalledApp] {
+        let words = request.plain.split(separator:" ").map(String.init)
+        var names = apps.filter { $0.name.plain.count > 2 }.map { ($0.name.plain.split(separator:" ").map(String.init),$0) }
+        if let mail = apps.first(where:{ $0.bundle == "com.apple.mobilemail" }) {
+            names += ["regular mail box","regular mailbox","regular mail","normal mail","apple mail","mail box","mailbox","mail app","email app"].map { ($0.split(separator:" ").map(String.init),mail) }
+        }
+        // Longest names first, so “YouTube Music” isn’t also “YouTube”.
+        names.sort { $0.0.count > $1.0.count }
+        var strong = [InstalledApp](), weak = [InstalledApp](), index = 0, lastEnd = -5, lastStrong = false
+        while index < words.count {
+            guard let (name,app) = names.first(where:{ words[index...].starts(with:$0.0) }) else { index += 1; continue }
+            var before = index-1
+            while before >= 0, ["the","my","a"].contains(words[before]) { before -= 1 }
+            let lead = before >= 0 ? words[before] : ""
+            let joined = ["and","or","with","versus","vs"].contains(lead) && before == lastEnd && lastStrong
+            let sure = ["in","on","via","using","open","inside","through"].contains(lead) || joined
+            if sure { strong.append(app) } else if ["from","at","and"].contains(lead) { weak.append(app) }
+            index += name.count
+            (lastEnd,lastStrong) = (index,sure)
+        }
+        var seen = Set<String>()
+        return (strong.isEmpty ? weak : strong).filter { seen.insert($0.bundle).inserted }
+    }
+
+    /// Works out what to look for in each app. The apps themselves come from the request, never from the model.
+    static func plan(_ request: String, _ apps: [InstalledApp]) async throws -> Journey {
+        let named = mentioned(request,apps)
+        let session = LanguageModelSession(instructions:"""
+        You prepare a search plan for an assistant that looks things up inside iPhone apps.
+        List every item the owner wants looked up, one entry for each item in each app.
+        search is what to type in that app’s search box: only the thing itself, 1 to 3 words from the request, never the app’s name, never words like compare or best.
+        If the owner wants two items from the same app under the same name, list that app twice.
+        """)
+        let choice = DynamicGenerationSchema(name:"App",anyOf:named.map(\.name))
+        let item = DynamicGenerationSchema(name:"Item",properties:[
+            .init(name:"app",schema:choice),
+            .init(name:"search",description:"The thing to search for, 1 to 3 words",schema:.init(type:String.self))])
+        let root = DynamicGenerationSchema(name:"Plan",properties:[
+            .init(name:"items",schema:.init(arrayOf:item,minimumElements:named.count,maximumElements:6))])
+        let found = try await session.respond(to:"Apps to use: \(named.map(\.name).joined(separator:", "))\nThe owner said: \(request)",
+            schema:GenerationSchema(root:root,dependencies:[]),options:GenerationOptions(samplingMode:.greedy,maximumResponseTokens:300)).content
+        var count = [String:Int](), stops = [Stop]()
+        for entry in try found.value([GeneratedContent].self,forProperty:"items") {
+            let name = try entry.value(String.self,forProperty:"app"), search = try entry.value(String.self,forProperty:"search")
+            guard let app = named.first(where:{ $0.name == name }) else { continue }
+            let key = app.bundle + search.plain
+            stops.append(Stop(app:app,search:Self.thing(search),place:count[key,default:0]))
+            count[key,default:0] += 1
+        }
+        let said = request.plain
+        let pair = ["two","both"].contains { said.hasWords(of:$0) }
+        if named.count == 1, !pair, !["compare","versus","vs","difference"].contains(where:{ said.hasWords(of:$0) }) { stops = Array(stops.prefix(1)) }
+        // “The two quotes in Gmail” are the first and second results.
+        if stops.count == 1, pair, let only = stops.first { stops.append(Stop(app:only.app,search:only.search,place:1)) }
+        return Journey(stops:stops,question:request)
+    }
+
+    /// Search boxes match words, so “latest” or “best” only hide the right result.
+    private static func thing(_ search: String) -> String {
+        let extra: Set = ["last","latest","recent","newest","best","cheapest","the","my","two","both"]
+        let kept = search.split(separator:" ").filter { !extra.contains(String($0).plain) }.joined(separator:" ")
+        return kept.isEmpty ? search : kept
+    }
+
+    /// Answers from what was read, and only from that. Numbers are compared here in
+    /// code, because a small model gets “which is lower” wrong.
+    static func answer(_ question: String, _ notes: [Note]) async throws -> String {
+        var facts = [String](), prices = [(String,Double,String)](), ratings = [(String,Double)]()
+        for note in notes {
+            let session = LanguageModelSession(instructions:"""
+            Pull out the facts from this screen text that help answer the owner’s question.
+            Copy numbers exactly as written. Leave out menus, buttons and adverts. Leave a field empty if the text doesn’t say.
+            """)
+            let found = try await session.respond(to:"Question: \(question)\n\nScreen text from \(note.title):\n\(note.text.prefix(5000))",
+                generating:Facts.self,options:GenerationOptions(samplingMode:.greedy,maximumResponseTokens:300)).content
+            facts.append("\(note.title): \(found.summary)" + (found.price.isEmpty ? "" : " Total price \(found.price).") + (found.rating.isEmpty ? "" : " Rating \(found.rating)."))
+            // A number the model gives must really be in the text.
+            if let value = number(found.price), note.text.filter({ $0 != "," }).contains(plainNumber(found.price)) {
+                prices.append((note.title,value,found.price.filter { $0.isLetter || "$€£₹".contains($0) }))
+            }
+            if let value = number(found.rating), value <= 10, note.text.contains(plainNumber(found.rating)) { ratings.append((note.title,value)) }
+        }
+        var checked = [String]()
+        if prices.count > 1, prices.count == notes.count, Set(prices.map { $0.2.uppercased() }).count == 1 {
+            let order = prices.sorted { $0.1 < $1.1 }
+            checked.append(order[0].1 == order[1].1 ? "The prices are the same, so price doesn’t decide it." : "\(order[0].0) is cheaper by \((order[1].1-order[0].1).formatted(.number.precision(.fractionLength(0...2)))).")
+        }
+        if ratings.count > 1, ratings.count == notes.count {
+            let order = ratings.sorted { $0.1 > $1.1 }
+            checked.append(order[0].1 == order[1].1 ? "The ratings are the same, so neither wins on rating." : "\(order[0].0) has the higher rating.")
+        }
+        let session = LanguageModelSession(instructions:"""
+        Answer the owner’s question using only the facts given. Plain text, no headings, no lists, no markdown.
+        For a comparison: one short sentence with the key facts for each, then which is better and the trade-off.
+        The checked results are correct. Never contradict them. If they say something is the same, don’t call either one better. Don’t mention a fact that isn’t given. At most 70 words.
+        """)
+        let text = try await session.respond(to:"Facts:\n\(facts.joined(separator:"\n"))\n\nChecked results: \(checked.isEmpty ? "none" : checked.joined(separator:" "))\n\nQuestion: \(question)",
+            options:GenerationOptions(samplingMode:.greedy,maximumResponseTokens:220)).content
+        // The checked result comes first, so it stands even if the wording after it is poor.
+        return (checked + [text]).joined(separator:" ")
+    }
+
+    /// Words to type somewhere else, made only from the pages kept.
+    static func compose(_ what: String, _ request: String, _ notes: [Note]) async throws -> String {
+        let session = LanguageModelSession(instructions:"""
+        Write exactly what will be typed on a phone, using only the pages given. Plain text on one line, no greeting unless asked for, no headings, no markdown.
+        Copy names, numbers and dates exactly. At most 70 words. Reply with the words to type and nothing else.
+        """)
+        let pages = notes.map { "\($0.title):\n\($0.text.prefix(9000/notes.count))" }.joined(separator:"\n\n")
+        let text = try await session.respond(to:"Write: \(what)\nThe owner’s whole request: \(request)\n\nPages:\n\(pages)",
+            options:GenerationOptions(samplingMode:.greedy,maximumResponseTokens:200)).content
+        // Return could send it early, and the keyboard bridge types plain characters only.
+        let line = text.replacingOccurrences(of:"\n",with:" ").replacingOccurrences(of:"’",with:"'").replacingOccurrences(of:"“",with:"\"").replacingOccurrences(of:"”",with:"\"")
+            .replacingOccurrences(of:"—",with:"-").replacingOccurrences(of:"–",with:"-").folding(options:.diacriticInsensitive,locale:nil)
+        return String(line.unicodeScalars.filter { (32...126).contains($0.value) })
+    }
+
+    private static func plainNumber(_ text: String) -> String {
+        let kept = text.filter { $0.isNumber || $0 == "." }
+        return kept.trimmingCharacters(in:CharacterSet(charactersIn:"."))
+    }
+    private static func number(_ text: String) -> Double? { Double(plainNumber(text)) }
+}
+
+@Generable private struct Facts {
+    @Guide(description:"The final total price with its currency, like AED 1,200. Empty if none") var price: String
+    @Guide(description:"The star rating, like 4.7. Empty if none") var rating: String
+    @Guide(description:"Who it is from and the other useful facts, such as time needed, dates, terms and warranty, in under 40 words") var summary: String
+}

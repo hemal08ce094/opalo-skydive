@@ -1,0 +1,5 @@
+{"images":[
+{"filename":"Skydive.png","platform":"ios","idiom":"universal","size":"1024x1024"},
+{"appearances":[{"appearance":"luminosity","value":"dark"}],"filename":"SkydiveDark.png","platform":"ios","idiom":"universal","size":"1024x1024"},
+{"appearances":[{"appearance":"luminosity","value":"tinted"}],"filename":"SkydiveTinted.png","platform":"ios","idiom":"universal","size":"1024x1024"}
+],"info":{"version":1,"author":"xcode"}}

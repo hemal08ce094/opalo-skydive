@@ -1,0 +1,31 @@
+# Run on a real iPhone with -testPhrases. Nothing here sends, buys, deletes or changes a setting.
+open Safari
+open Instagram
+open WhatsApp
+go home
+open YouTube
+open Settings
+open Calendar, Weather and Notes
+open Gmail
+open the camera
+open Photos
+search YouTube for lo-fi music
+open YouTube and search for cooking pasta
+directions to Dubai Mall
+navigate to the airport on Google Maps
+google best pizza near me
+go to bbc.com
+open wifi settings
+open battery settings
+open Bluetooth settings
+open Settings and tap General
+open Settings, tap General, tap About, then go home
+open Settings and scroll down
+open Settings and tell me what this screen shows
+go back
+scroll down
+open Safari and search for weather in Dubai
+open Instagram and search for nasa
+open Maps and search for coffee
+open Weather, then go home, then open Clock
+open an app that is not installed called Zebracorn

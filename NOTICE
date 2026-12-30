@@ -1,0 +1,17 @@
+Opalo: Skydive
+Copyright 2026 Hemal Modi. All rights reserved.
+
+Parts of this app were written by Juan Quenga and are used with his
+written permission.
+
+Build and transport fixes by Anand Agarawala are used under the Apache License,
+Version 2.0.
+
+Opalo also includes cell-use, which stays under its own license:
+
+cell-use
+Copyright 2026 Raynan Wuyep and cell-use contributors.
+
+Original project code is licensed under the Apache License, Version 2.0.
+Third-party components retain their own licenses and copyright notices.
+See THIRD_PARTY_NOTICES.md and Licenses/.

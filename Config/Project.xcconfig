@@ -1,0 +1,8 @@
+PROBE_BUNDLE_ID = com.raynan.celluse
+PROBE_TEAM =
+// Apple's cloud model needs a managed entitlement. After Apple approves it, set
+// APPLE_CLOUD = YES and HOST_ENTITLEMENTS = Templates/EmbeddedTunnel/HostCloud.entitlements
+// in Local.xcconfig. Turning it on without approval stops the app from signing.
+APPLE_CLOUD = NO
+HOST_ENTITLEMENTS = Templates/EmbeddedTunnel/Host.entitlements
+#include? "Local.xcconfig"
