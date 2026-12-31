@@ -24,6 +24,7 @@ targets:
     platform: iOS
     sources:
       - path: .build/devicehub/Sources/DeviceHubLive
+        excludes: [DeviceHubCurrentDeviceName.swift] # reads the phone’s name through a private framework; not used here
     dependencies:
       - framework: .build/devicehub/Rust/Artifacts/DeviceHubFFI.xcframework
         embed: false

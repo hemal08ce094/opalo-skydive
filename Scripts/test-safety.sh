@@ -18,7 +18,7 @@ open(t+'/rules.swift','w').write('import Foundation\nimport CoreGraphics\n'+'\n'
  'struct InstalledApp: Equatable, Sendable { let name: String, bundle: String }',
  'struct ScreenItem { let text: String; let frame: CGRect; var center: CGPoint { CGPoint(x:frame.midX,y:frame.midY) } }',
  'struct ScreenView { let items: [ScreenItem] }',
- block(flow,'enum ModelFence'),block(flow,'enum Owner'),block(flow,'enum SignIn'),block(plan,'enum Step:'),block(plan,'enum StepGuard'),block(open(d+'/RecordingMode.swift').read(),'enum RecordingMode'),block(plan,'enum ScreenPrivacy'),
+ block(flow,'enum ModelFence'),block(flow,'enum Owner'),block(flow,'enum SignIn'),block(plan,'enum Step:'),block(plan,'enum StepGuard'),block(open(d+'/AutonomousDrive.swift').read(),'enum AutonomousDrive'),block(plan,'enum ScreenPrivacy'),
  'struct GoalMove { enum Action: Equatable { case step(Step), other }; let action: Action, effect: String; var enter = false\n'+block(goal,'var isSerious')+'\n'+block(goal,'var soundsSerious')+'}']))
 P
 cat > "$tmp/main.swift" <<'SWIFT'
@@ -29,12 +29,12 @@ func move(_ label: String, _ effect: String = "none", y: Double = 0.5) -> GoalMo
 let kept = UserDefaults.standard.dictionary(forKey:"owner.facts"); UserDefaults.standard.removeObject(forKey:"owner.facts")
 defer { UserDefaults.standard.set(kept,forKey:"owner.facts") }
 
-// Recording mode is off until the owner turns it on, and it ends by itself.
-let until = UserDefaults.standard.object(forKey:RecordingMode.key); UserDefaults.standard.removeObject(forKey:RecordingMode.key)
-precondition(!RecordingMode.isOn)
-UserDefaults.standard.set(Date().timeIntervalSince1970-1,forKey:RecordingMode.key); precondition(!RecordingMode.isOn)
-UserDefaults.standard.set(Date().timeIntervalSince1970+60,forKey:RecordingMode.key); precondition(RecordingMode.isOn)
-if let until { UserDefaults.standard.set(until,forKey:RecordingMode.key) } else { UserDefaults.standard.removeObject(forKey:RecordingMode.key) }
+// Autonomous Drive is off until the owner turns it on, and it ends by itself.
+let until = UserDefaults.standard.object(forKey:AutonomousDrive.key); UserDefaults.standard.removeObject(forKey:AutonomousDrive.key)
+precondition(!AutonomousDrive.isOn)
+UserDefaults.standard.set(Date().timeIntervalSince1970-1,forKey:AutonomousDrive.key); precondition(!AutonomousDrive.isOn)
+UserDefaults.standard.set(Date().timeIntervalSince1970+60,forKey:AutonomousDrive.key); precondition(AutonomousDrive.isOn)
+if let until { UserDefaults.standard.set(until,forKey:AutonomousDrive.key) } else { UserDefaults.standard.removeObject(forKey:AutonomousDrive.key) }
 
 // Only what the owner has answered is filled in. No list of banks or relatives.
 let request = "Open my banking app, then send the receipt to my wife"

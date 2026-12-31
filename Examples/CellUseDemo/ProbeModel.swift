@@ -479,6 +479,24 @@ final class ProbeModel {
         })
     }
 
+    /// A phone that fails one check isn’t checked again until the search restarts.
+    func restartDiscovery() async {
+        await availability.stop()
+        startDiscovery()
+    }
+
+    func pairingMark() async -> Int { await routeDiagnostics?.mark ?? 0 }
+    func pairingRefusals(after mark: Int) async -> Int { await routeDiagnostics?.refusals(after:mark) ?? 0 }
+
+    /// Problems only the person can solve. Anything else is worth another try.
+    var needsPerson: Bool {
+        switch lastFailure {
+        case .developerModeDisabled, .deviceLocked, .developerImageUnavailable, .developerImageIncompatible,
+             .needsPairing, .corruptPairingRecord, .peerAuthenticationFailed, .localNetworkDenied: true
+        default: false
+        }
+    }
+
     func refreshDiagnostics() async {
         await refreshRouteDiagnostics()
         if let nativeGeneration {

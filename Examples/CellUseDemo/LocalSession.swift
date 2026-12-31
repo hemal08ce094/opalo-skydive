@@ -230,7 +230,7 @@ extension GlideLive {
                 step = StepGuard.review(planned,request:turn.request,screen:screen)
                 if case .ask = step, case .tap = planned { propose(planned,turn) }
             }
-            if !isAgreed, !RecordingMode.isOn, case .tap(let label,_) = step, ModelFence.showsMoney(screen), ModelFence.movesMoney(label) {
+            if !isAgreed, !AutonomousDrive.isOn, case .tap(let label,_) = step, ModelFence.showsMoney(screen), ModelFence.movesMoney(label) {
                 propose(step,turn)
                 return .stopped(.help,"I’m ready to press “\(label)”. Should I?")
             }

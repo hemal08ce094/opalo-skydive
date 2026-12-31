@@ -19,7 +19,7 @@ New files:
 - `Examples/CellUseDemo/LocalVoice.swift`
 - `Examples/CellUseDemo/OpalFrames.swift`
 - `Examples/CellUseDemo/Planner.swift`
-- `Examples/CellUseDemo/RecordingMode.swift`
+- `Examples/CellUseDemo/AutonomousDrive.swift`
 - `Examples/CellUseDemo/RunLog.swift`
 - `Examples/CellUseDemo/ScreenChange.swift`
 - `Examples/CellUseDemo/SetupGuide.swift`

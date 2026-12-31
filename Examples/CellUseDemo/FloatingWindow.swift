@@ -21,7 +21,7 @@ import SwiftUI
     }
 
     func begin() {
-        guard controller == nil, UserDefaults.standard.bool(forKey:Self.preference),
+        guard controller == nil, UserDefaults.standard.object(forKey:Self.preference) as? Bool ?? true,
               AVPictureInPictureController.isPictureInPictureSupported() else { return }
         let content = FloatingOpal()
         content.loadViewIfNeeded()
@@ -279,7 +279,7 @@ struct FloatingAnchor: UIViewRepresentable {
 }
 
 struct FloatingPreferences: View {
-    @AppStorage(FloatingWindow.preference) private var on = false
+    @AppStorage(FloatingWindow.preference) private var on = true
     var body: some View {
         if AVPictureInPictureController.isPictureInPictureSupported() {
             Section {

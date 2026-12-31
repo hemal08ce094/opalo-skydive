@@ -29,7 +29,7 @@ struct GlideHome: View {
     @State private var live = GlideLive()
     @AppStorage("glide.connectedOnce") private var returning = false
     @State private var reconnect: Task<Void,Never>?
-    @AppStorage(Engine.preference) private var engine = Engine.onDevice
+    @AppStorage(Engine.preference) private var engine = Engine.standard
     /// Providers the owner has already agreed to share with.
     @AppStorage("engine.consent") private var agreed = ""
     private var ready: Bool { account.signedIn || !engine.usesAccount }
@@ -431,7 +431,7 @@ private struct SkydiveSettings: View {
     @AppStorage("skydive.shareConsent.v2") private var consent = false
     @AppStorage("launch.disabled") private var launchDisabled = false
     @AppStorage("launch.alarmRoutine") private var alarmRoutine = false
-    @AppStorage(Engine.preference) private var engine = Engine.onDevice
+    @AppStorage(Engine.preference) private var engine = Engine.standard
     @State private var checkingPhone = false
     @State private var screenCheck = ""
     @State private var confirmSignOut = false
@@ -449,8 +449,8 @@ private struct SkydiveSettings: View {
         if !model.closing && (model.hasSession || model.connecting) { await model.stop() }
     }
     @State private var logoutError = false
-    @AppStorage(RecordingMode.key) private var recordingUntil = 0.0
-    @State private var askRecording = false
+    @AppStorage(AutonomousDrive.key) private var driveUntil = 0.0
+    @State private var askDrive = false
     @State private var destination: Destination?
     private enum Destination: String, Identifiable {
         case phone, usage
@@ -466,18 +466,18 @@ private struct SkydiveSettings: View {
                     }
                 }
                 Section {
-                    Toggle(isOn:Binding(get:{ recordingUntil > Date().timeIntervalSince1970 },set:{ if $0 { askRecording = true } else { recordingUntil = 0 } })) {
-                        Label("Recording mode",systemImage:"record.circle")
+                    Toggle(isOn:Binding(get:{ driveUntil > Date().timeIntervalSince1970 },set:{ if $0 { askDrive = true } else { driveUntil = 0 } })) {
+                        Label("Autonomous Drive",systemImage:"steeringwheel")
                     }
-                    .confirmationDialog("Turn on Recording mode?",isPresented:$askRecording,titleVisibility:.visible) {
-                        Button("Turn on for one hour") { recordingUntil = Date().timeIntervalSince1970 + RecordingMode.length }
+                    .confirmationDialog("Turn on Autonomous Drive?",isPresented:$askDrive,titleVisibility:.visible) {
+                        Button("Turn on for one hour") { driveUntil = Date().timeIntervalSince1970 + AutonomousDrive.length }
                         Button("Cancel",role:.cancel) {}
                     } message: {
                         Text("Opalo will send, delete, allow and pay without asking you first. If it picks the wrong person or amount, you may not be able to undo it.")
                     }
                 } footer: {
-                    Text(recordingUntil > Date().timeIntervalSince1970 ? "On until \(Date(timeIntervalSince1970:recordingUntil).formatted(date:.omitted,time:.shortened)). Opalo doesn’t ask before it acts. Start a new session to apply it."
-                         : "Skips Opalo’s questions while you record a video. Turns off after one hour.")
+                    Text(driveUntil > Date().timeIntervalSince1970 ? "On until \(Date(timeIntervalSince1970:driveUntil).formatted(date:.omitted,time:.shortened)). Opalo doesn’t ask before it acts. Start a new session to apply it."
+                         : "Opalo finishes each task without stopping to ask you. Turns off after one hour.")
                 }
                 Section {
                     Button { destination = .phone } label: {

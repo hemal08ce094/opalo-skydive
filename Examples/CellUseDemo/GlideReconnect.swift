@@ -60,23 +60,48 @@ enum GlideReconnectError: Error {
         }
     }
 
+    /// Find the phone, connect and wait for its picture, starting over when a step stalls.
     func waitForPhone(_ selected: DeviceSummary) async throws {
-        let deadline = ContinuousClock.now.advanced(by:.seconds(25))
-        var requested = false
-        while ContinuousClock.now < deadline {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by:.seconds(45))
+        let mark = await pairingMark()
+        var search = clock.now.advanced(by:.seconds(6))
+        var opened: ContinuousClock.Instant?
+        var tries = 0, refusals = 0
+        while clock.now < deadline {
             try Task.checkCancellation()
-            if requested && readyToStream {
+            if tries > 0 && readyToStream {
                 UserDefaults.standard.set(selected.id.rawValue,forKey:"glide.lastPhone")
                 UserDefaults.standard.set(true,forKey:"glide.connectedOnce")
                 return
             }
-            if !requested, !backgrounded, canStart, discoveryActive,
-               let target = devices.first(where:{ $0.id == selected.id && $0.reachability == .reachable }) {
+            if let since = opened {
+                let turned = hasSession && latestFrame.map { $0.metadata.orientation != .portrait } == true
+                let ended = !connecting && !hasSession
+                let silent = !turned && since.duration(to:clock.now) > .seconds(14)
+                if ended || silent {
+                    if needsPerson || tries >= 3 { break }
+                    if silent { await stop() }
+                    try await Task.sleep(for:.milliseconds(500))
+                    await restartDiscovery()
+                    search = clock.now.advanced(by:.seconds(6))
+                    opened = nil
+                }
+            } else if !backgrounded, canStart, discoveryActive,
+                      let target = devices.first(where:{ $0.id == selected.id && $0.reachability == .reachable }) {
                 connect(to:target)
-                requested = true
+                opened = clock.now
+                tries += 1
+            } else {
+                // Ask twice before giving up on a saved pairing.
+                let refused = await pairingRefusals(after:mark)
+                if refused >= 2 { throw GlideReconnectError.pairing }
+                if refused > refusals || clock.now > search {
+                    refusals = refused
+                    await restartDiscovery()
+                    search = clock.now.advanced(by:.seconds(6))
+                }
             }
-            if requested && !connecting && !hasSession { break }
-            if requested && readyToStream { continue }
             try await Task.sleep(for:.milliseconds(40))
         }
         if hasSession, let frame = latestFrame, frame.metadata.orientation != .portrait {

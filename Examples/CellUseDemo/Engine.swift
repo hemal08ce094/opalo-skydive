@@ -8,10 +8,12 @@ import UniformTypeIdentifiers
 /// Who decides what to do next. Speech is recognised on the iPhone for every
 /// engine except ChatGPT voice, which streams the microphone and screen.
 enum Engine: String, CaseIterable, Identifiable, Sendable {
-    case onDevice, appleCloud, chatGPT, openAI, claude, gemini, custom
+    case chatGPT, onDevice, appleCloud, openAI, claude, gemini, custom
     static let preference = "engine"
+    /// Used until someone picks a model in Settings.
+    static let standard = Engine.chatGPT
     static var current: Engine {
-        UserDefaults.standard.string(forKey:preference).flatMap(Engine.init) ?? .onDevice
+        UserDefaults.standard.string(forKey:preference).flatMap(Engine.init) ?? standard
     }
 
     var id: String { rawValue }

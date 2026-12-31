@@ -1,3 +1,6 @@
+// From cell-use by Raynan Wuyep and contributors. Apache License 2.0.
+// Changes copyright © 2026 Hemal Modi.
+
 import DeviceHubTransport
 import Foundation
 import PhoneProbeCore
@@ -21,6 +24,12 @@ public actor RouteDiagnostics {
     private var sequence = 0
     public init(mode: ConnectionRoute.Mode) { value = Snapshot(mode: mode) }
     func snapshot() -> Snapshot { value }
+    /// The phone answered and turned the saved pairing down. A timeout or a lost connection doesn’t count.
+    func refusals(after mark: Int) -> Int {
+        value.events.filter { $0.sequence > mark && $0.operation == "verify" && $0.outcome == "failed"
+            && $0.code == "pair_verify_failed" && $0.stage != "pair_verify_timeout" }.count
+    }
+    var mark: Int { sequence }
     func path(_ path: VPNRouteStatus) { value.path = path }
     func record(_ operation: String, _ outcome: String, failure: NativeSessionFailure? = nil) {
         sequence += 1

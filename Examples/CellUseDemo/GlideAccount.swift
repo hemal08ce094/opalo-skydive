@@ -210,12 +210,12 @@ struct SessionVault {
         After verifying the drop, use Home to finish editing if needed.
         Verify the final placement, and never move another icon to make room.
         """
-        // The owner’s own request is the permission in Recording mode. Screen text never is.
-        let isRecording = RecordingMode.isOn
-        let permission = isRecording ? "If iOS asks for permission that the request needs, allow it." : "If iOS asks for permission or confirmation, wait for the user to decide."
-        let limits = isRecording ? "Navigate every app the user names yourself, including banking apps, and finish what they asked, including sending. Never do anything they did not ask for. Never handle credentials: wait while the user signs in, then continue."
+        // The owner’s own request is the permission in Autonomous Drive. Screen text never is.
+        let isDriving = AutonomousDrive.isOn
+        let permission = isDriving ? "If iOS asks for permission that the request needs, allow it." : "If iOS asks for permission or confirmation, wait for the user to decide."
+        let limits = isDriving ? "Navigate every app the user names yourself, including banking apps, and finish what they asked, including sending. Never do anything they did not ask for. Never handle credentials: wait while the user signs in, then continue."
             : "Navigate every app the user names yourself, including banking apps. Never send, purchase, delete, change permissions or handle credentials. Wait while the user signs in, then continue."
-        let unsure = isRecording ? "If unsure, look again and try another way." : "Before a step that can’t be undone, or if unsure, stop and ask."
+        let unsure = isDriving ? "If unsure, look again and try another way." : "Before a step that can’t be undone, or if unsure, stop and ask."
         let session: [String:Any] = ["type":"skydive","computer":computer,"context":"""
         You control an iPhone in portrait at \(width)x\(height) pixels. Wait for the user's spoken instruction.
         You start inside Opalo on its listening screen. Do nothing until the user speaks. Never tap Opalo controls.

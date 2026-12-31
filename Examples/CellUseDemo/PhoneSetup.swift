@@ -18,6 +18,8 @@ struct PhoneSetup: View {
     @State private var issue = ""
     @State private var openSettings = false
     @State private var retryPair = false
+    /// The phone turned down the pairing saved by an earlier install.
+    @State private var expired = false
     @State private var tools = false
     @State private var guide = SetupGuide()
     @State private var copied = false
@@ -45,7 +47,7 @@ struct PhoneSetup: View {
         switch stage {
         case .welcome: returning ? "Reconnect your iPhone" : "Give Opalo control"
         case .starting: "Setting up Opalo"
-        case .pair: "Pair this iPhone"
+        case .pair: expired ? "Pair this iPhone again" : "Pair this iPhone"
         case .pairing: code != nil ? "Finish in Settings" : "Preparing your code"
         case .choose: "Which iPhone is this?"
         case .finding: "Checking your iPhone"
@@ -57,7 +59,7 @@ struct PhoneSetup: View {
         switch stage {
         case .welcome: return returning ? "Opalo will use your saved pairing. Keep your iPhone unlocked and Wi-Fi on." : "Opalo needs a local connection to see your screen and tap for you. You choose when to share with OpenAI."
         case .starting: return "Allow the requests from iOS. You may need to enter your iPhone passcode."
-        case .pair: return "Watch the three taps. This guide and your code stay on screen while you’re in Settings."
+        case .pair: return expired ? "Your iPhone no longer accepts the old pairing, so it needs a new code. The guide stays on screen while you’re in Settings." : "Watch the taps. This guide and your code stay on screen while you’re in Settings."
         case .pairing:
             return code == nil ? "Stay here for a moment." : "Your code is copied and floats over Settings, so there’s nothing to remember."
         case .choose: return "Choose only the iPhone you’re holding."
@@ -106,6 +108,11 @@ struct PhoneSetup: View {
             }
         }
         .navigationTitle("Phone setup").navigationBarTitleDisplayMode(.inline)
+        #if DEBUG
+        // Launch with -page setup -setupBegins YES to run setup without a tap.
+        .task { if UserDefaults.standard.bool(forKey:"setupBegins"), stage == .welcome { begin() } }
+        .onChange(of:stage) { SessionTrace.add("setup \(stage) \(issue)") }
+        #endif
         .toolbar {
             ToolbarItem(placement:.cancellationAction) {
                 Button(busy || stage == .choose ? "Cancel" : "Close") {
@@ -221,6 +228,9 @@ struct PhoneSetup: View {
         case .failed:
             if openSettings { Button("Open Opalo settings") { UIApplication.shared.open(URL(string:UIApplication.openSettingsURLString)!) } }
             primary(retryPair ? "Pair again" : "Try again") { begin(forcePair:retryPair) }
+            if !retryPair && !model.devices.isEmpty {
+                Button("Pair again") { begin(forcePair:true) }.font(.headline).frame(maxWidth:.infinity,minHeight:44)
+            }
         default: EmptyView()
         }
     }
@@ -242,6 +252,7 @@ struct PhoneSetup: View {
         stage = .starting
         openSettings = false
         retryPair = false
+        expired = false
         work = Task {
             if model.hasSession || model.agentRun != nil || model.initialized { await model.stop() }
             guard !Task.isCancelled else { return }
@@ -271,15 +282,8 @@ struct PhoneSetup: View {
     private func leave(_ code: String) {
         copy(code)
         guide.float()
-        var link = "App-prefs:"
-        #if DEBUG
-        link = UserDefaults.standard.string(forKey:"setupLink") ?? link
-        #endif
-        // Developer Mode has no public link. If iOS refuses this one, Settings still opens.
-        UIApplication.shared.open(URL(string:link)!) { opened in
-            SessionTrace.add("settings link \(opened)")
-            if !opened { UIApplication.shared.open(URL(string:UIApplication.openSettingsURLString)!) }
-        }
+        // Developer Mode has no public link. This opens Opalo’s page, and the guide leads back from there.
+        UIApplication.shared.open(URL(string:UIApplication.openSettingsURLString)!) { SessionTrace.add("settings link \($0)") }
     }
 
     private func pair() {
@@ -312,11 +316,11 @@ struct PhoneSetup: View {
                 explain("Pairing didn’t finish. Start again, select Opalo in Developer Mode and enter the new code promptly.",pair:true)
                 return
             }
-            await find(selected)
+            await find(selected,fresh:true)
         }
     }
 
-    private func find(_ selected: DeviceSummary) async {
+    private func find(_ selected: DeviceSummary, fresh: Bool = false) async {
         stage = .finding
         while model.backgrounded {
             do { try await Task.sleep(for:.milliseconds(200)) } catch { return }
@@ -325,6 +329,17 @@ struct PhoneSetup: View {
             try await model.waitForPhone(selected)
             returning = true
             stage = .ready
+            return
+        } catch GlideReconnectError.pairing where !fresh {
+            guard !Task.isCancelled else { return }
+            model.startDiscovery()
+            expired = true
+            stage = .pair
+            return
+        } catch GlideReconnectError.portrait {
+            guard !Task.isCancelled else { return }
+            await model.stop()
+            fail("Hold this iPhone upright and try again.")
             return
         } catch {
             guard !Task.isCancelled else { return }

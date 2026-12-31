@@ -3,7 +3,7 @@
 import SwiftUI
 
 struct EngineSettings: View {
-    @AppStorage(Engine.preference) private var engine = Engine.onDevice
+    @AppStorage(Engine.preference) private var engine = Engine.standard
 
     var body: some View {
         Form {

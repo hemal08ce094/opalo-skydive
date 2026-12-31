@@ -51,11 +51,19 @@ struct Frame {
     var opened:String?
     var fail = false
     var stops = 0
+    /// Attempts that fail before one works, checks the phone turns down, and a picture that never comes.
+    var failures = 0, refusing = false, refused = 0, person = false, attempts = 0, searches = 0
+    var needsPerson:Bool { person }
+    func pairingMark() async -> Int { refused }
+    func pairingRefusals(after mark:Int) async -> Int { refused-mark }
+    func restartDiscovery() async { searches += 1; discoveryActive = true; if refusing { refused += 1 } }
     func stop() async { stops += 1; discoveryActive = false; hasSession = false; latestFrame = nil }
     func prepare() async { initialized = true }
     func startDiscovery() { discoveryActive = true }
     func connect(to device:DeviceSummary) {
         opened = device.id.rawValue
+        attempts += 1
+        if failures > 0 { failures -= 1; return }
         if !fail { hasSession = true; latestFrame = Frame() }
     }
 }
@@ -102,6 +110,23 @@ struct Frame {
         await idle.stop()
         try await idle.restorePhone()
         precondition(idle.readyToStream && idle.opened == "one")
+        // Two failed connections, then one that works.
+        let shaky = ProbeModel()
+        shaky.failures = 2
+        try await shaky.restorePhone()
+        precondition(shaky.readyToStream && shaky.attempts == 3 && shaky.searches == 2)
+        // A problem only the person can solve isn’t retried.
+        let locked = ProbeModel()
+        locked.fail = true; locked.person = true
+        do { try await locked.restorePhone(); fatalError() } catch GlideReconnectError.unavailable {}
+        precondition(locked.attempts == 1)
+        // A pairing the phone turns down twice needs a new code, and soon.
+        let old = ProbeModel()
+        old.devices[0].reachability = .unavailable
+        old.refusing = true
+        let begun = ContinuousClock.now
+        do { try await old.restorePhone(); fatalError() } catch GlideReconnectError.pairing {}
+        precondition(old.attempts == 0 && begun.duration(to:.now) < .seconds(15))
         print("Reconnect, cancellation and repeated screenshot sessions passed")
     }
 }

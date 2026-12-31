@@ -244,7 +244,7 @@ enum StepGuard {
     }
 
     static func review(_ step: Step, request: String, screen: ScreenView) -> Step {
-        if RecordingMode.isOn { return step }
+        if AutonomousDrive.isOn { return step }
         let said = request.plain
         if case .tap(let label,_) = step {
             let name = label.plain

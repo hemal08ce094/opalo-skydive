@@ -117,7 +117,7 @@ enum ModelFence {
         case .tap(let label,_):
             let words = Set(label.plain.split(separator:" ").filter { $0.count > 2 })
             let shared = !words.isDisjoint(with:Set(said.split(separator:" ")))
-            if isPrivate, !shared, !RecordingMode.isOn { return "Should I tap “\(label)”?" }
+            if isPrivate, !shared, !AutonomousDrive.isOn { return "Should I tap “\(label)”?" }
             if app?.bundle == "com.apple.Preferences", !shared, !pages.contains(label.plain) { return "I couldn’t find that in Settings. Which page is it on?" }
             return nil
         default: return nil

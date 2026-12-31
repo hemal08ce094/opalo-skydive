@@ -359,12 +359,12 @@ extension GlideLive {
                 continue
             }
 
-            // Safety. These don’t depend on the app or the request, and the model can’t switch them off. Only the owner can, with Recording mode.
+            // Safety. These don’t depend on the app or the request, and the model can’t switch them off. Only the owner can, with Autonomous Drive.
             if case .step(.tap(let label,_)) = move.action, move.effect != "approved", let options = SameName.options(label,turn.request,screen) {
                 leaveUnfinished(turn)
                 return .stopped(.help,"Which one: \(options.prefix(4).joined(separator:", "))?")
             }
-            if !RecordingMode.isOn, move.effect != "approved", move.isSerious || move.soundsSerious {
+            if !AutonomousDrive.isOn, move.effect != "approved", move.isSerious || move.soundsSerious {
                 var result = move.isSerious ? (move.effect == "pay" ? "money" : "person") : "unsure"
                 if !move.isSerious { result = await outcome(of:move,typed,screen,brain) }
                 if case .step(.tap(let label,_)) = move.action, ModelFence.movesMoney(label), ModelFence.showsMoney(screen), result != "opens" { result = "money" }
@@ -433,7 +433,7 @@ extension GlideLive {
                 log.step("Asking you",why:move.why)
                 return .stopped(.help,text)
             case .step(let step):
-                if !RecordingMode.isOn, case .tap = step, StepGuard.permissionPrompt(on:screen) != nil, move.effect != "approved" {
+                if !AutonomousDrive.isOn, case .tap = step, StepGuard.permissionPrompt(on:screen) != nil, move.effect != "approved" {
                     propose(step,turn)
                     return .stopped(.help,"iOS is asking for permission. Should I tap “\(lastWords(step))”?")
                 }
