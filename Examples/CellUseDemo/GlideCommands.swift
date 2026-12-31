@@ -1,5 +1,6 @@
 // Copyright © 2026 Hemal Modi. All rights reserved.
 
+import CoreGraphics
 import Foundation
 import CellUse
 
@@ -9,6 +10,21 @@ struct GlideCursor {
     var x: Double?
     var y: Double?
     private(set) var dragStart: CGPoint?
+    /// The part of the canvas the phone’s screen fills, as fractions.
+    var screen = CGRect(x:0,y:0,width:1,height:1)
+
+    /// Forgets the pointer and any drag, and keeps the canvas.
+    var fresh: GlideCursor { var next = GlideCursor(width:width,height:height); next.screen = screen; return next }
+
+    /// A canvas pixel as a fraction of the phone’s screen. Margins are outside 0 to 1.
+    private func onScreen(_ x: Double, _ y: Double) -> CGPoint {
+        CGPoint(x:(x/Double(width)-screen.minX)/screen.width,y:(y/Double(height)-screen.minY)/screen.height)
+    }
+
+    /// A fraction of the phone’s screen as a canvas pixel.
+    func pixel(_ x: Double, _ y: Double) -> [String:Any] {
+        ["x":(screen.minX+x*screen.width)*Double(width),"y":(screen.minY+y*screen.height)*Double(height)]
+    }
 
     var isVerticalDrag: Bool {
         guard let start = dragStart, let x, let y else { return false }
@@ -44,9 +60,10 @@ struct GlideCursor {
         let kind = command["type"] as? String
         let invalid = GlideError("Invalid touch sequence.")
         func point(_ x: Double?, _ y: Double?) throws -> CGPoint {
-            guard let x, let y, (0...1).contains(x/Double(width)),
-                  (0.055...0.95).contains(y/Double(height)) else { throw invalid }
-            return CGPoint(x:x/Double(width),y:y/Double(height))
+            guard let x, let y else { throw invalid }
+            let place = onScreen(x,y)
+            guard (0...1).contains(place.x), (0.055...0.95).contains(place.y) else { throw invalid }
+            return place
         }
         if dragStart == nil {
             if kind == "computer.release" { throw invalid }
@@ -78,10 +95,9 @@ struct GlideCursor {
     }
 
     private func swipe(_ from: CGPoint, _ to: CGPoint) throws -> PhoneAction {
-        let action = PhoneAction.swipe(fromX:from.x/Double(width),fromY:from.y/Double(height),
-            toX:to.x/Double(width),toY:to.y/Double(height),duration:0.35)
-        guard action.inputValidationError == nil,
-              min(from.y,to.y) >= Double(height)*0.055, max(from.y,to.y) <= Double(height)*0.95 else {
+        let from = onScreen(from.x,from.y), to = onScreen(to.x,to.y)
+        let action = PhoneAction.swipe(fromX:from.x,fromY:from.y,toX:to.x,toY:to.y,duration:0.35)
+        guard action.inputValidationError == nil, min(from.y,to.y) >= 0.055, max(from.y,to.y) <= 0.95 else {
             throw GlideError("Swipe outside app area.")
         }
         return action
@@ -105,9 +121,10 @@ struct GlideCursor {
             x = a; y = b
             if command["type"] as? String == "computer.move" { return nil }
             guard let a, let b, (command["button"] as? String ?? "left") == "left",
-                  ((command["count"] ?? command["clicks"]) as? Int ?? 1) == 1,
-                  (0.055...0.95).contains(b/Double(height)) else { throw invalid }
-            return .tap(x:a/Double(width),y:b/Double(height))
+                  ((command["count"] ?? command["clicks"]) as? Int ?? 1) == 1 else { throw invalid }
+            let place = onScreen(a,b)
+            guard (0...1).contains(place.x), (0.055...0.95).contains(place.y) else { throw invalid }
+            return .tap(x:place.x,y:place.y)
         case "computer.drag","computer.hold":
             let button = (command["button"] ?? command["key"]) as? String
             guard button == "left" || (button == nil && command["type"] as? String == "computer.drag") else { throw invalid }

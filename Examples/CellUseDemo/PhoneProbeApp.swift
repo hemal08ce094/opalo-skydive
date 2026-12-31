@@ -12,6 +12,7 @@ struct PhoneProbeApp: App {
         ContinuedWork.shared.prepareConfiguration()
         #if DEBUG
         Engine.takeSetup()
+        StayAwake.begin()
         if UserDefaults.standard.string(forKey:"testPhrases") != nil { SkydiveLaunch.shared.request() }
         #endif
     }
@@ -19,6 +20,8 @@ struct PhoneProbeApp: App {
         WindowGroup {
             #if DEBUG
             if UserDefaults.standard.bool(forKey:"previewModel") { NavigationStack { EngineSettings() } }
+            else if PagePreview.name == "touch" { TouchCheck() }
+            else if PagePreview.name == "awake" { AwakePage() }
             else if PagePreview.name != nil { PagePreview() }
             else { GlideHome() }
             #else

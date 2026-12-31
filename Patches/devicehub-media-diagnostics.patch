@@ -1025,3 +1025,55 @@
  
          var firstFailure = teardownFailure
          if let handle {
+--- a/Packages/DeviceHubKit/Sources/DeviceHubTransport/NativeSessionOperationModels.swift
++++ b/Packages/DeviceHubKit/Sources/DeviceHubTransport/NativeSessionOperationModels.swift
+@@ -254,21 +254,14 @@
+         guard
+             bytes.count >= 33,
+             bytes.count <= Self.maximumByteCount,
+-            bytes.prefix(Self.pngSignature.count) == Self.pngSignature,
+             pixelSize.width > 0,
+             pixelSize.height > 0,
+             pixelSize.width <= Self.maximumDimension,
+             pixelSize.height <= Self.maximumDimension,
+             pixelSize.width
+             <= Self.maximumPixelCount / pixelSize.height,
+-            Self.readUInt32(bytes, at: 8) == 13,
+-            bytes[12 ..< 16].elementsEqual(
+-                [0x49, 0x48, 0x44, 0x52]
+-            ),
+-            Self.readUInt32(bytes, at: 16)
+-            == UInt32(pixelSize.width),
+-            Self.readUInt32(bytes, at: 20)
+-            == UInt32(pixelSize.height)
++            bytes.starts(with: [0xFF, 0xD8, 0xFF])
++            || Self.isPNG(bytes, pixelSize: pixelSize)
+         else {
+             throw NativeSessionContractError.invalidScreenshot
+         }
+@@ -290,6 +283,14 @@
+             children: ["pixels": "<redacted>"],
+             displayStyle: .struct
+         )
++    }
++
++    private static func isPNG(_ bytes: Data, pixelSize: PixelSize) -> Bool {
++        bytes.prefix(pngSignature.count) == pngSignature
++            && readUInt32(bytes, at: 8) == 13
++            && bytes[12 ..< 16].elementsEqual([0x49, 0x48, 0x44, 0x52])
++            && readUInt32(bytes, at: 16) == UInt32(pixelSize.width)
++            && readUInt32(bytes, at: 20) == UInt32(pixelSize.height)
+     }
+ 
+     private static func readUInt32(
+--- a/Packages/DeviceHubKit/Sources/DeviceHubTransport/RemoteSessionOperation.swift
++++ b/Packages/DeviceHubKit/Sources/DeviceHubTransport/RemoteSessionOperation.swift
+@@ -289,7 +289,7 @@
+             }
+ 
+         case let .screenshot(screenshot):
+-            let image = try decode(screenshot)
++            guard let image = try? decode(screenshot) else { return }
+             let orientation: ScreenOrientation =
+                 screenshot.pixelSize.height >= screenshot.pixelSize.width
+                     ? .portrait

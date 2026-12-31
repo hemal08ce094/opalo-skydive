@@ -294,7 +294,7 @@ struct GlideHome: View {
                 }
                 Spacer(minLength:compact ? 16 : 40)
                 Button {
-                    if let reconnect { reconnect.cancel() }
+                    if let reconnect { SessionTrace.add("cancel tapped"); reconnect.cancel() }
                     else if live.active { live.stop() }
                     else if account.busy { login?.cancel() }
                     else { beginSharing() }
@@ -404,12 +404,13 @@ struct GlideHome: View {
         .onChange(of:SkydiveLaunch.shared.pending,initial:true) { _,_ in handleShortcut() }
         .onChange(of:live.active,initial:true) { _, active in
             #if DEBUG
-            UIApplication.shared.isIdleTimerDisabled = active || UserDefaults.standard.bool(forKey:"keepAwake")
+            UIApplication.shared.isIdleTimerDisabled = active || StayAwake.isOn
             #else
             UIApplication.shared.isIdleTimerDisabled = active
             #endif
         }
         .onChange(of:phase) { _, phase in
+            SessionTrace.add("opalo is now \(phase)")
             if phase == .background { reconnect?.cancel(); live.background(true) }
             if phase == .active { account.restoreIfNeeded(); live.background(false) }
             #if DEBUG

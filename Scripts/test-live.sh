@@ -147,6 +147,15 @@ for type in ["click","drag","scroll","text","press","move"] {
 precondition(GlideCursor.permitsCommand(["type":"computer.press","key":"home"],outsideApp:false))
 precondition(GlideCursor.permitsCommand(["type":"computer.inspect"],outsideApp:false))
 precondition(!GlideCursor.permitsCommand(["type":"computer.hotkey","name":"spotlight"],outsideApp:false))
+// A Duo’s screen sits inside black margins. Pixels there are not the phone.
+var folded = GlideCursor(width:1440,height:1440)
+folded.screen = CGRect(x:0,y:0.15,width:1,height:0.7)
+let middle = try folded.decode(["type":"computer.click"].merging(folded.pixel(0.25,0.5)) { $1 })
+guard case .tap(let mx,let my)? = middle, abs(mx-0.25) < 1e-9, abs(my-0.5) < 1e-9 else { fatalError("canvas tap") }
+do { _ = try folded.decode(["type":"computer.click","x":700.0,"y":100.0]); fatalError("margin tap") } catch {}
+let dragged = try folded.decode(["type":"computer.drag","button":"left","from":folded.pixel(0.5,0.8),"to":folded.pixel(0.5,0.2)])
+guard case .swipe(_,let fy,_,let ty,_)? = dragged, abs(fy-0.8) < 1e-9, abs(ty-0.2) < 1e-9 else { fatalError("canvas swipe") }
+precondition(folded.fresh.screen == folded.screen && folded.fresh.x == nil)
 var held = GlideCursor(width:720,height:1500)
 _ = try held.decode(["type":"computer.move","x":360.0,"y":750.0])
 for _ in 0..<2 {

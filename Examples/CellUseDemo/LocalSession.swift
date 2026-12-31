@@ -211,7 +211,18 @@ extension GlideLive {
             } else if turn.taken.isEmpty, let name = InstalledApps.unknown(turn.request,in:InstalledApps.current()) {
                 // Guessing here opens the wrong app. It may be newly installed.
                 InstalledApps.refresh(missing:true)
-                return .stopped(.help,"I can’t find an app called “\(name)”.")
+                switch InstalledApps.guess(name,in:InstalledApps.current()) {
+                case .clear(let app):
+                    SessionTrace.add("closest name to \(name): \(app.name)")
+                    RunLog.shared.step("Opened \(app.name)",why:"Closest name to “\(name)” on this iPhone")
+                    if await launch(app,model), try await arrived(model) { return .finished }
+                    return .stopped(.help,"I couldn’t open \(app.name).")
+                case .several(let apps):
+                    if apps.count == 1 { propose(.openApp(apps[0].name),turn) }
+                    let names = apps.map(\.name).formatted(.list(type:.or))
+                    return .stopped(.help,"I can’t find “\(name)”. Did you mean \(names)?")
+                case .none: return .stopped(.help,"I can’t find an app called “\(name)”, or one that sounds like it.")
+                }
             } else {
                 if later.isEmpty { display(progress:"Thinking…") }
                 var planned = try await planner.next(turn,on:screen)
@@ -377,8 +388,8 @@ extension GlideLive {
             guard floating.isShowing else { return await send(["type":"computer.scroll","dy":down ? 20.0 : -20.0],model) }
             return await swipeDown(!down,beside:screen.covered,model)
         case .swipe(let forward): return await send(["type":"computer.scroll","dx":forward ? -20.0 : 20.0],model)
-        case .back: return await send(["type":"computer.drag","button":"left","from":["x":Double(cursor.width)*0.005,"y":Double(cursor.height)*0.5],
-            "to":["x":Double(cursor.width)*0.8,"y":Double(cursor.height)*0.5]],model)
+        case .back: return await send(["type":"computer.drag","button":"left","from":cursor.pixel(0.005,0.5),
+            "to":cursor.pixel(0.8,0.5)],model)
         case .home: return await send(["type":"computer.press","key":"home"],model)
         case .type(let text): return await type(text,model)
         case .openApp(let name): return await open(name,model)
@@ -388,7 +399,7 @@ extension GlideLive {
 
     private func swipeDown(_ down: Bool, beside covered: CGRect, _ model: ProbeModel) async -> Bool {
         let x = !covered.isNull && covered.midX < 0.5 ? 0.88 : 0.12
-        func point(_ y: Double) -> [String:Any] { ["x":Double(cursor.width)*x,"y":Double(cursor.height)*y] }
+        func point(_ y: Double) -> [String:Any] { cursor.pixel(x,y) }
         // A swipe that starts on Opalo’s own window moves the window, or opens Opalo.
         let isLow = !covered.isNull && covered.midY > 0.5
         let top = covered.isNull || isLow ? 0.2 : max(0.2,covered.maxY+0.05), bottom = isLow ? min(0.78,covered.minY-0.05) : 0.78
@@ -525,14 +536,14 @@ extension GlideLive {
            await launch(app,model) { return true }
         let links = ["clock":"clock","spotify":"spotify","maps":"maps"]
         if let link = links[name.plain], await send(["type":"computer.text","text":"[[skydive:\(link)]]"],model) { return true }
-        guard await send(["type":"computer.press","key":"home"],model) else { return false }
-        guard await spotlight(model) else { return false }
+        guard await send(["type":"computer.press","key":"home"],model) else { SessionTrace.add("search: home refused"); return false }
+        guard await spotlight(model) else { SessionTrace.add("search: did not open"); return false }
         try? await Task.sleep(for:.milliseconds(500))
-        guard await type(name,model) else { return false }
+        guard await type(name,model) else { SessionTrace.add("search: typing refused"); return false }
         for _ in 0..<4 {
             try? await Task.sleep(for:.milliseconds(400))
             guard !Task.isCancelled, let image = try? await freshScreen(model),
-                  let screen = try? await ScreenView.read(image) else { return false }
+                  let screen = try? await ScreenView.read(image) else { SessionTrace.add("search: no picture"); return false }
             // “Gmail — Open” in the search field means Return opens it. It can be read as one or two pieces.
             let field = screen.items.filter { $0.frame.midY < 0.14 }.map(\.text.plain).joined(separator:" ")
             if field.hasWords(of:"\(name.plain) open") { return await submitSearch(model) }
@@ -541,6 +552,7 @@ extension GlideLive {
                 return await tap(app.center,model)
             }
         }
+        SessionTrace.add("search: app not listed")
         return false
     }
 }

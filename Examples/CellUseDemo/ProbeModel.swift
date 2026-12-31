@@ -25,7 +25,7 @@ final class ProbeModel {
     private(set) var pairedNow = false
     private(set) var justPairedDevice: DeviceSummary?
     var phoneReady: Bool {
-        canArmControlDemo && latestFrame?.metadata.orientation == .portrait && latestFrame != nil
+        canArmControlDemo && latestFrame?.isUpright == true
     }
     private(set) var evidence = ProbeEvidence()
     private(set) var devices: [DeviceSummary] = []
@@ -637,7 +637,7 @@ final class ProbeModel {
             blockSelfTap("noFrame", message: "No screen image has arrived yet. No tap was sent.")
             return
         }
-        guard frame.metadata.orientation == .portrait else {
+        guard frame.isUpright else {
             blockSelfTap("notPortrait", message: "The captured screen is not in portrait orientation. Hold the phone upright and retry.")
             return
         }
@@ -1007,7 +1007,7 @@ final class ProbeModel {
     }
 
     func selectTarget(frame: RemoteDisplayFrame, x: Double, y: Double) {
-        guard !backgrounded, agentRun == nil, !sequenceGate.active, frame.metadata.orientation == .portrait,
+        guard !backgrounded, agentRun == nil, !sequenceGate.active, frame.isUpright,
               x.isFinite, y.isFinite, (0.03...0.75).contains(x), (0.42...0.90).contains(y),
               let signature = ScreenMatch.signature(frame.image),
               ScreenMatch.compare(signature, signature).matches else {
@@ -1051,7 +1051,7 @@ final class ProbeModel {
               generation == evidence.generation, let reference = selectedSignature,
               let point = selectedPoint, let began = backgroundStartedAt else { return }
         let fresh = ProbeChecks.isFresh(receivedAt: frame.metadata.receivedAt, now: Date())
-        let portrait = frame.metadata.orientation == .portrait
+        let portrait = frame.isUpright
         if selectedTap.commandAttempted {
             if selectedTap.commandAccepted, !selectedTap.afterImageReceived, selectedBackgroundEntry == began,
                fresh, portrait, let accepted = selectedAcceptedAt,
@@ -1136,7 +1136,7 @@ final class ProbeModel {
         let decision = sequenceGate.observe(generation: generation, backgroundSeconds: delay,
             frameTimestamp: frame.metadata.receivedAt.timeIntervalSinceReferenceDate,
             eligible: ProbeChecks.isFresh(receivedAt: frame.metadata.receivedAt, now: now) &&
-                frame.metadata.orientation == .portrait && inputReady &&
+                frame.isUpright && inputReady &&
                 frame.image.width == reference.image.width && frame.image.height == reference.image.height,
             afterAcceptance: sequenceAcceptedAt.map { frame.metadata.receivedAt.timeIntervalSince($0) >= 1 } ?? false,
             matchesZero: false, matchesSeven: false)
@@ -1189,7 +1189,7 @@ final class ProbeModel {
               backgrounded, inputReady, !evidence.ended,
               !calculator.resultVerified, let began = backgroundStartedAt,
               ProcessInfo.processInfo.systemUptime - began >= 3,
-              frame.metadata.orientation == .portrait else { return }
+              frame.isUpright else { return }
         if let sent = calculatorSentAt, Date().timeIntervalSince(sent) > 12 {
             calculator.status = "resultNotVerified"
             return
@@ -1256,4 +1256,8 @@ final class ProbeModel {
         }
     }
 
+}
+
+extension RemoteDisplayFrame {
+    var isUpright: Bool { ScreenShape.isUpright(width:image.width,height:image.height) }
 }

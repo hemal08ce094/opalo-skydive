@@ -10,7 +10,7 @@
     },
     "probePatch": {
       "path": "Patches/devicehub-media-diagnostics.patch",
-      "sha256": "86b11d4a36a1c356c0c22cee583a183b2b78b8529ba8627cca1bebcc200d3218",
+      "sha256": "96ab7a5f3fd5518cb573b46d986cab090ad5d9982e6e723dd6ae75ca4d1c516b",
       "files": {
         "Packages/DeviceHubKit/Sources/DeviceHubMedia/DeviceHubMedia.swift": {
           "before": "af3f4f88be05ee72d52458fc3462a8b25dfd83205248576695743bc23dcf3ccc",
@@ -63,6 +63,14 @@
         "Sources/DeviceHubLive/DeviceHubNativeSessionExecutor.swift": {
           "before": "524e578eacba0b41f47b8aa01d59493d6722a0fe37ff262bfa92687102b74a16",
           "after": "a561f17c2bfebffafd1dde48f722f1cbd8458c21629b1565fbecf881ad61ac70"
+        },
+        "Packages/DeviceHubKit/Sources/DeviceHubTransport/NativeSessionOperationModels.swift": {
+          "before": "ee3984358b5a8d5cf18e71f6c23d3a8007ead63705968c7f73a34638e1f4455d",
+          "after": "71579817021ee000d92a131b1b2da27ab04539ba5936cb76c61d6a20d9b3f5a7"
+        },
+        "Packages/DeviceHubKit/Sources/DeviceHubTransport/RemoteSessionOperation.swift": {
+          "before": "43ab9d0f17eb4faa81cb7536f76fd7495d94556bf0cf821ee5f48c1956ec701f",
+          "after": "ae8011fbcd21d3786f326b143da378aa25d590d229364ed9f5d5a2e9713048ef"
         }
       }
     }

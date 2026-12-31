@@ -150,6 +150,7 @@ PY
 # iOS can compress repeated strings in its pairing record (jkcoxson/idevice@6fb49aeb).
 patch --batch --forward -F 0 -p1 -d Vendor/idevice < "$project_root/Patches/idevice-opack-backrefs.patch"
 python3 ../../Scripts/enable-quick-launch.py
+python3 ../../Scripts/follow-active-display.py
 python3 ../../Scripts/trim-peer-name.py
 bash Scripts/build-protocol-xcframework.sh
 rsync -a Rust/Artifacts/DeviceHubFFI.xcframework/ ../devicehub/Rust/Artifacts/DeviceHubFFI.xcframework/

@@ -67,16 +67,24 @@ enum GlideReconnectError: Error {
         let mark = await pairingMark()
         var search = clock.now.advanced(by:.seconds(6))
         var opened: ContinuousClock.Instant?
-        var tries = 0, refusals = 0
+        var tries = 0, refusals = 0, searches = 0
         while clock.now < deadline {
             try Task.checkCancellation()
+            // The previous session can still be closing the VPN. Start it again as soon as it stops.
+            if opened == nil, localConnection.status == .disconnected || localConnection.status == .disconnecting {
+                SessionTrace.add("vpn stopped, starting it again")
+                try? await localConnection.connect(displayName:"Opalo")
+                try await Task.sleep(for:.milliseconds(300))
+                await restartDiscovery()
+                search = clock.now.advanced(by:.seconds(3))
+            }
             if tries > 0 && readyToStream {
                 UserDefaults.standard.set(selected.id.rawValue,forKey:"glide.lastPhone")
                 UserDefaults.standard.set(true,forKey:"glide.connectedOnce")
                 return
             }
             if let since = opened {
-                let turned = hasSession && latestFrame.map { $0.metadata.orientation != .portrait } == true
+                let turned = hasSession && latestFrame.map { !$0.isUpright } == true
                 let ended = !connecting && !hasSession
                 let silent = !turned && since.duration(to:clock.now) > .seconds(14)
                 if ended || silent {
@@ -97,6 +105,14 @@ enum GlideReconnectError: Error {
                 let refused = await pairingRefusals(after:mark)
                 if refused >= 2 { throw GlideReconnectError.pairing }
                 if refused > refusals || clock.now > search {
+                    if refused == refusals {
+                        // Right after another session the local VPN can look connected while it is
+                        // going away. Start it afresh once, then check it on every search.
+                        searches += 1
+                        SessionTrace.add("search \(searches) found no phone, vpn \(localConnection.status.rawValue)")
+                        if searches == 1 { localConnection.disconnect() }
+                        try? await localConnection.connect(displayName:"Opalo")
+                    }
                     refusals = refused
                     await restartDiscovery()
                     search = clock.now.advanced(by:.seconds(6))
@@ -104,7 +120,7 @@ enum GlideReconnectError: Error {
             }
             try await Task.sleep(for:.milliseconds(40))
         }
-        if hasSession, let frame = latestFrame, frame.metadata.orientation != .portrait {
+        if hasSession, let frame = latestFrame, !frame.isUpright {
             throw GlideReconnectError.portrait
         }
         throw GlideReconnectError.unavailable

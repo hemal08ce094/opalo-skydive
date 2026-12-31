@@ -357,6 +357,46 @@ for path in (context, live + 'DeviceHubNativeSessionExecutor.swift'):
     assert 'avConference' not in source
     changes[path] = (original, source)
 
+path = prefix + 'DeviceHubTransport/NativeSessionOperationModels.swift'
+original = (reference / path).read_text()
+source = original
+for before, after in (
+    # A 16-bit PNG of a large screen takes seconds. Two-screen phones send JPEG.
+    ('            bytes.prefix(Self.pngSignature.count) == Self.pngSignature,\n', ''),
+    ("""            Self.readUInt32(bytes, at: 8) == 13,
+            bytes[12 ..< 16].elementsEqual(
+                [0x49, 0x48, 0x44, 0x52]
+            ),
+            Self.readUInt32(bytes, at: 16)
+            == UInt32(pixelSize.width),
+            Self.readUInt32(bytes, at: 20)
+            == UInt32(pixelSize.height)
+""", """            bytes.starts(with: [0xFF, 0xD8, 0xFF])
+            || Self.isPNG(bytes, pixelSize: pixelSize)
+"""),
+    ('    private static func readUInt32(\n', """    private static func isPNG(_ bytes: Data, pixelSize: PixelSize) -> Bool {
+        bytes.prefix(pngSignature.count) == pngSignature
+            && readUInt32(bytes, at: 8) == 13
+            && bytes[12 ..< 16].elementsEqual([0x49, 0x48, 0x44, 0x52])
+            && readUInt32(bytes, at: 16) == UInt32(pixelSize.width)
+            && readUInt32(bytes, at: 20) == UInt32(pixelSize.height)
+    }
+
+    private static func readUInt32(
+"""),
+):
+    assert source.count(before) == 1, before
+    source = source.replace(before, after)
+changes[path] = (original, source)
+
+path = prefix + 'DeviceHubTransport/RemoteSessionOperation.swift'
+original = (reference / path).read_text()
+before = '            let image = try decode(screenshot)\n'
+assert original.count(before) == 1
+# A picture taken while a phone turns or folds can be unreadable. The next one follows at once.
+source = original.replace(before, '            guard let image = try? decode(screenshot) else { return }\n')
+changes[path] = (original, source)
+
 patch = ''.join(''.join(difflib.unified_diff(old.splitlines(keepends=True), new.splitlines(keepends=True),
     fromfile='a/' + path, tofile='b/' + path)) for path, (old, new) in changes.items())
 destination = root / 'Patches/devicehub-media-diagnostics.patch'

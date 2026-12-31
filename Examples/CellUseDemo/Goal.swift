@@ -440,7 +440,16 @@ extension GlideLive {
                 if case .openApp(let name) = step {
                     typed = ""
                     let apps = InstalledApps.current()
-                    if !apps.isEmpty, InstalledApps.match(name,in:apps) == nil { went(move,.failed,"“\(name)” isn’t on this iPhone"); continue }
+                    var step = step
+                    if !apps.isEmpty, InstalledApps.match(name,in:apps) == nil {
+                        switch InstalledApps.guess(name,in:apps) {
+                        case .clear(let app): step = .openApp(app.name)
+                        case .several(let near):
+                            went(move,.failed,"“\(name)” isn’t on this iPhone. Close names: \(near.map(\.name).formatted(.list(type:.or)))")
+                            continue
+                        case .none: went(move,.failed,"“\(name)” isn’t on this iPhone"); continue
+                        }
+                    }
                     let sent = await perform(step,on:screen,model)
                     let opened = sent ? try await arrived(model) : false
                     dead = []
@@ -530,10 +539,9 @@ extension GlideLive {
         under = nil
     }
 
-    private func moveWindow(from place: CGRect, _ model: ProbeModel) async -> Bool {
-        let x = Double(cursor.width)*place.midX
-        guard await send(["type":"computer.drag","button":"left","from":["x":x,"y":Double(cursor.height)*place.midY],
-            "to":["x":x,"y":Double(cursor.height)*(place.midY > 0.5 ? 0.18 : 0.8)]],model) else { return false }
+    func moveWindow(from place: CGRect, _ model: ProbeModel) async -> Bool {
+        guard await send(["type":"computer.drag","button":"left","from":cursor.pixel(place.midX,place.midY),
+            "to":cursor.pixel(place.midX,place.midY > 0.5 ? 0.18 : 0.8)],model) else { return false }
         try? await Task.sleep(for:.milliseconds(700))
         return true
     }

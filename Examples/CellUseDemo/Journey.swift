@@ -112,6 +112,13 @@ struct Journey: Equatable, Sendable {
             let order = ratings.sorted { $0.1 > $1.1 }
             checked.append(order[0].1 == order[1].1 ? "The ratings are the same, so neither wins on rating." : "\(order[0].0) has the higher rating.")
         }
+        // With a price missing, or in another currency, a small model still names a winner. Say what is known instead.
+        if notes.count > 1, !prices.isEmpty, checked.isEmpty {
+            let missing = notes.map(\.title).filter { title in !prices.contains { $0.0 == title } }
+            let known = prices.map { "\($0.0): \($0.2.isEmpty ? "" : $0.2+" ")\($0.1.formatted(.number.precision(.fractionLength(0...2))))" }.joined(separator:", ")
+            return missing.isEmpty ? "The prices are in different currencies, so I can’t say which is cheaper. \(known)."
+                : "I couldn’t find a price in \(missing.formatted(.list(type:.and))), so I can’t say which is cheaper. \(known)."
+        }
         let session = LanguageModelSession(instructions:"""
         Answer the owner’s question using only the facts given. Plain text, no headings, no lists, no markdown.
         For a comparison: one short sentence with the key facts for each, then which is better and the trade-off.

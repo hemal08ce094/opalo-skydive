@@ -165,7 +165,10 @@ enum PlainCommands {
            let box = screen.items.first(where:{ (0.03...0.1).contains($0.frame.midY-title.frame.midY) }) { return box }
         return screen.items.first {
             let text = $0.text.plain
-            return text == "search" || text.hasPrefix("search ") || text.hasPrefix("q search") || ($0.frame.midY < 0.25 && text.hasSuffix(" search"))
+            let words = text.split(separator:" ")
+            // The magnifying glass can read as a stray letter or two: “Q Search”, “O, Search or ask”.
+            let marked = words.count > 1 && words[0].count <= 2 && words[1] == "search"
+            return text == "search" || text.hasPrefix("search ") || marked || ($0.frame.midY < 0.25 && text.hasSuffix(" search"))
         }
     }
 

@@ -194,7 +194,7 @@ struct SessionVault {
         let computer: [String:Any] = ["platform":"macos","reasoning_effort":"low","command_extensions":["hangup"],
             "drawing":["supported":["ink","annotations.clear"]],"previews":["label_text"],
             "timing":["sleep_mode":"relative","client_monotonic":true,"client_action_freshness":true]]
-        let search = "Check the first Spotlight screen for the requested installed app in Suggestions BEFORE typing. If its name and icon clearly match, use that icon directly. Only type the name when the target is missing or ambiguous. Verify the result. For placement, drag the icon instead of launching it."
+        let search = "Check the first Spotlight screen for the requested installed app in Suggestions BEFORE typing. If its name and icon clearly match, use that icon directly. Only type the name when the target is missing or ambiguous. Verify the result. If no installed app has that name, you may have misheard it: search again with up to three other spellings or names that sound alike, clearing the field each time. If one installed app clearly sounds like what the user said, open it and carry on. If several could fit, ask which one with [help]. Never open an app whose name does not sound like the request, and never open or download one from the App Store instead. For placement, drag the icon instead of launching it."
         let links = !UserDefaults.standard.bool(forKey:"launch.disabled")
         let routine = links && UserDefaults.standard.bool(forKey:"launch.alarmRoutine")
         let launch = links && pairedLaunchAvailable ? """
@@ -217,7 +217,7 @@ struct SessionVault {
             : "Navigate every app the user names yourself, including banking apps. Never send, purchase, delete, change permissions or handle credentials. Wait while the user signs in, then continue."
         let unsure = isDriving ? "If unsure, look again and try another way." : "Before a step that can’t be undone, or if unsure, stop and ask."
         let session: [String:Any] = ["type":"skydive","computer":computer,"context":"""
-        You control an iPhone in portrait at \(width)x\(height) pixels. Wait for the user's spoken instruction.
+        \(width == height ? "You control a folding iPhone on a \(width)x\(height) pixel canvas. Its screen is centered on black margins that are not part of the phone. Act only inside the screen. When the user folds, opens or turns it, the screen changes shape: look at the new image before acting." : "You control an iPhone in portrait at \(width)x\(height) pixels.") Wait for the user's spoken instruction.
         You start inside Opalo on its listening screen. Do nothing until the user speaks. Never tap Opalo controls.
         \(launch)
         \(shortcut)

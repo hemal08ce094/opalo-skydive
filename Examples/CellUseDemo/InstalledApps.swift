@@ -65,13 +65,58 @@ enum InstalledApps {
         return best.1
     }
 
+    /// Speech recognition mishears names. When nothing matches, find installed apps that are spelled or sound alike.
+    enum Guess: Equatable { case clear(InstalledApp), several([InstalledApp]), none }
+    static func guess(_ spoken: String, in apps: [InstalledApp]) -> Guess {
+        if let app = match(spoken,in:apps) { return .clear(app) }
+        guard key(spoken).count >= 3 else { return .none }
+        let scored: [(score: Double, app: InstalledApp)] = apps.map { (likeness(spoken,$0.name),$0) }
+        let sorted = scored.filter { $0.score >= 0.6 }.sorted { one, two in
+            one.score == two.score ? one.app.name < two.app.name : one.score > two.score
+        }
+        var seen = Set<String>()
+        let ranked = sorted.filter { seen.insert(key($0.app.name)).inserted }
+        guard let best = ranked.first else { return .none }
+        if best.score >= 0.75, ranked.count == 1 || best.score-ranked[1].score >= 0.1 { return .clear(best.app) }
+        return .several(ranked.prefix(3).map(\.app))
+    }
+
+    /// 1 is the same name. Spelling and sound count equally, so neither alone can pick an app.
+    private static func likeness(_ said: String, _ name: String) -> Double {
+        func share(_ a: String, _ b: String) -> Double {
+            guard !a.isEmpty, !b.isEmpty else { return 0 }
+            return 1-Double(edits(Array(a),Array(b)))/Double(max(a.count,b.count))
+        }
+        return (share(key(said),key(name))+share(sound(said),sound(name)))/2
+    }
+
+    /// Roughly how a name sounds: numbers as words, letters that sound the same made the same, vowels dropped after the first.
+    static func sound(_ text: String) -> String {
+        let spelled = text.replacing(/[0-9]+/) { digits in
+            Int(digits.output).flatMap { NumberFormatter.localizedString(from:$0 as NSNumber,number:.spellOut) } ?? String(digits.output)
+        }
+        var word = key(spelled.applyingTransform(.toLatin,reverse:false) ?? spelled)
+        for (from,to) in [("ough","o"),("igh","i"),("tch","x"),("sch","sk"),("ph","f"),("gh","g"),("ck","k"),("qu","kw"),("wh","w"),
+                          ("sh","x"),("ch","x"),("th","t"),("ce","se"),("ci","si"),("cy","sy"),("ge","je"),("gi","ji"),
+                          ("c","k"),("q","k"),("z","s"),("v","f")] { word = word.replacing(from,with:to) }
+        var code = ""
+        for letter in word {
+            if "aeiouyh".contains(letter) { if code.isEmpty { code = "a" }; continue }
+            if code.last != letter { code.append(letter) }
+        }
+        return code
+    }
+
     private static func key(_ text: String) -> String {
         text.folding(options:[.caseInsensitive,.diacriticInsensitive],locale:nil).filter { $0.isLetter || $0.isNumber }
     }
 
     private static func distance(_ a: String, _ b: String) -> Int {
-        let a = Array(a), b = Array(b)
-        guard abs(a.count-b.count) <= a.count/5, !b.isEmpty else { return .max }
+        guard abs(a.count-b.count) <= a.count/5, !a.isEmpty, !b.isEmpty else { return .max }
+        return edits(Array(a),Array(b))
+    }
+
+    private static func edits(_ a: [Character], _ b: [Character]) -> Int {
         var row = Array(0...b.count)
         for i in 1...a.count {
             var corner = row[0]

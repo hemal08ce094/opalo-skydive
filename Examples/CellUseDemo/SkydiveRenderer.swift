@@ -74,7 +74,7 @@ actor SkydiveRenderer {
         return samples > 0 && abs(gained-lost)*10 > samples
     }
 
-    func prepare(_ image:CGImage, time:Date, compareWith:Date?, scrollEnded:Date? = nil,
+    func prepare(_ image:CGImage, in area:CGRect = CGRect(x:0,y:0,width:1,height:1), time:Date, compareWith:Date?, scrollEnded:Date? = nil,
                  tapTarget: CGPoint? = nil, reference: Date? = nil) -> PreparedScreen? {
         guard !Task.isCancelled else { return nil }
         if pool == nil {
@@ -97,7 +97,15 @@ actor SkydiveRenderer {
                 space:CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo:CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
         context.setBlendMode(.copy)
-        context.draw(image,in:CGRect(x:0,y:0,width:width,height:height))
+        let whole = CGRect(x:0,y:0,width:width,height:height)
+        if area == CGRect(x:0,y:0,width:1,height:1) { context.draw(image,in:whole) }
+        else {
+            // Pooled buffers still hold an older picture in the margins.
+            context.setFillColor(CGColor(red:0,green:0,blue:0,alpha:1))
+            context.fill(whole)
+            context.draw(image,in:CGRect(x:area.minX*Double(width),y:(1-area.maxY)*Double(height),
+                                         width:area.width*Double(width),height:area.height*Double(height)))
+        }
         context.flush()
         // Compare two distinct post-action captures. A short minimum gap
         // avoids treating a burst of identical decoder output as settled.

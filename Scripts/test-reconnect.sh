@@ -34,9 +34,15 @@ struct Frame {
         var orientation = Orientation.portrait
     }
     var metadata = Metadata()
+    var isUpright:Bool { metadata.orientation == .portrait }
 }
+enum SessionTrace { static func add(_ line: String) {} }
+enum NEVPNStatus: Int { case connected = 3, disconnected = 1, disconnecting = 5 }
 @MainActor final class Tunnel {
     var calls = 0
+    var status = NEVPNStatus.connected
+    var stops = 0
+    func disconnect() { stops += 1 }
     func connect(displayName:String) async throws { calls += 1 }
 }
 @MainActor final class ProbeModel {
@@ -45,11 +51,12 @@ struct Frame {
     var latestFrame:Frame?
     var hasSession = false, pairing = false, connecting = false, closing = false
     var initialized = false, backgrounded = false, canStart = true, discoveryActive = false
-    var phoneReady:Bool { hasSession && latestFrame?.metadata.orientation == .portrait }
+    var phoneReady:Bool { hasSession && latestFrame?.isUpright == true }
     let localConnection = Tunnel()
     var devices = [DeviceSummary(id:.init(rawValue:"one"))]
     var opened:String?
     var fail = false
+    var status = NEVPNStatus.connected
     var stops = 0
     /// Attempts that fail before one works, checks the phone turns down, and a picture that never comes.
     var failures = 0, refusing = false, refused = 0, person = false, attempts = 0, searches = 0
@@ -69,6 +76,19 @@ struct Frame {
 }
 @main struct Test {
     @MainActor static func main() async throws {
+        // A phone on its side is turned away. Both Duo screens work either way up.
+        assert(ScreenShape.isUpright(width:1206,height:2622) && !ScreenShape.isUpright(width:2622,height:1206))
+        for (w,h) in [(1398,2034),(2034,1398),(2007,2853),(2853,2007)] { assert(ScreenShape.isUpright(width:w,height:h)) }
+        assert(!ScreenShape.isUpright(width:0,height:0))
+        assert(ScreenShape.canvas(CGSize(width:1206,height:2622)) == CGSize(width:720,height:1566))
+        let whole = CGRect(x:0,y:0,width:1,height:1), square = ScreenShape.canvas(CGSize(width:2853,height:2007))
+        assert(square == CGSize(width:1440,height:1440) && square == ScreenShape.canvas(CGSize(width:1398,height:2034)))
+        assert(ScreenShape.place(CGSize(width:1206,height:2622),on:CGSize(width:720,height:1566)) == whole)
+        for (w,h) in [(1398.0,2034.0),(2034,1398),(2007,2853),(2853,2007)] {
+            let place = ScreenShape.place(CGSize(width:w,height:h),on:square)
+            assert(abs(place.width/place.height-w/h) < 0.001 && max(place.width,place.height) == 1)
+            assert(abs(place.midX-0.5) < 1e-9 && abs(place.midY-0.5) < 1e-9)
+        }
         let model = ProbeModel()
         try await model.restorePhone()
         precondition(model.opened == "one" && model.readyToStream)
@@ -131,5 +151,5 @@ struct Frame {
     }
 }
 SWIFT
-swiftc -swift-version 6 "$tmp/reconnect.swift" "$tmp/test.swift" -o "$tmp/test"
+swiftc -swift-version 6 "$tmp/reconnect.swift" Examples/CellUseDemo/ScreenShape.swift "$tmp/test.swift" -o "$tmp/test"
 "$tmp/test"

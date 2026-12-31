@@ -94,7 +94,15 @@ extension GlideLive {
 
     /// Uses the app’s own search box. Return is pressed only when that box holds the words typed.
     func searchInside(_ app: InstalledApp, _ words: String, _ model: ProbeModel) async throws -> String? {
-        for attempt in 0..<6 {
+        var waits = 0, attempt = -1, moved = 0
+        while attempt < 5 {
+            attempt += 1
+            try Task.checkCancellation()
+            // A tap or swipe can bring Opalo back to the front, where there is nothing to read.
+            if !model.backgrounded {
+                SessionTrace.add("journey: returning to the app")
+                guard await launch(app,model), try await arrived(model) else { return "I couldn’t return to \(app.name)." }
+            }
             guard let screen = try await look(model,[]) else { continue }
             // Mail’s list of mailboxes has no search. The inbox does.
             if app.bundle == "com.apple.mobilemail", screen.items.contains(where:{ $0.text.plain == "mailboxes" && $0.frame.midY < 0.25 }),
@@ -112,13 +120,32 @@ extension GlideLive {
                 try await Task.sleep(for:.milliseconds(600))
                 return try await fillSearch(words,app.name,model)
             }
+            // Search is often at the top, where Opalo’s floating window sits. Move it and look underneath.
+            if floating.isShowing, !screen.covered.isNull, moved < 2, waits > 0 {
+                moved += 1
+                attempt -= 1
+                SessionTrace.add("journey: moving the floating window")
+                _ = await moveWindow(from:screen.covered,model)
+                continue
+            }
+            // Large apps show a splash screen first. Let them load before leaving the page.
+            if waits < 5 {
+                waits += 1
+                attempt -= 1
+                try await Task.sleep(for:.milliseconds(800))
+                continue
+            }
             // The app may have opened on an old page. Go back to where search is.
-            SessionTrace.add("journey: no search box, going back \(attempt)")
+            let near = screen.items.filter { $0.text.plain.contains("sear") }.map { "\($0.text.prefix(24))@\(Int($0.frame.midY*100))" }
+            SessionTrace.add("journey: no search box, going back \(attempt), saw \(near), covered \(screen.covered.isNull ? "nothing" : "\(Int(screen.covered.minY*100))-\(Int(screen.covered.maxY*100))%")")
             if attempt < 5 {
                 // Back and close buttons share the top corner. Swipe only if nothing is there.
-                _ = await tap(CGPoint(x:0.09,y:0.12),model)
+                let corner = CGPoint(x:0.09,y:0.12)
+                // Opalo’s floating window can sit in that corner. Tapping it opens Opalo.
+                let isFree = screen.covered.isNull || !screen.covered.insetBy(dx:-0.03,dy:-0.03).contains(corner)
+                if isFree { _ = await tap(corner,model) }
                 try await Task.sleep(for:.milliseconds(700))
-                if let after = try await look(model,[]), !Self.changed(screen,after) {
+                if model.backgrounded, let after = try await look(model,[]), !isFree || !Self.changed(screen,after) {
                     _ = await perform(.back,on:screen,model)
                     try await Task.sleep(for:.milliseconds(600))
                 }
@@ -169,6 +196,11 @@ extension GlideLive {
                 last = screen
                 if page < limit-1 { guard await perform(.scroll(down:true),on:screen,model) else { return } }
             }
+        }
+        // A page that is still loading shows little more than its title. Give it time to fill.
+        for _ in 0..<6 {
+            guard let first = try await look(model,[]), first.items.reduce(0,{ $0+$1.text.count }) < 260 else { break }
+            try await Task.sleep(for:.milliseconds(900))
         }
         try await pages(4)
         if let file = attachment {
