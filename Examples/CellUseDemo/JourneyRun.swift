@@ -29,7 +29,24 @@ extension GlideLive {
             notes.append(.init(title:Self.title(stop,in:journey),text:text))
         }
         tell(.progress,"Working out the answer",next:"show you the result")
-        return .answered(try await Journey.answer(journey.question,notes))
+        return .answered(try await explain(journey.question,notes))
+    }
+
+    /// Answers from the pages kept. Two or more places also get a page that sets them side by side.
+    func explain(_ request: String, _ notes: [Journey.Note]) async throws -> String {
+        let (text,found) = try await Journey.compared(request,notes)
+        if found.count > 1, let run = RunLog.shared.runs.last, ComparePage.save(ComparePage.html(request,text,found,.now),run.id) { comparison = run.id }
+        return text
+    }
+
+    /// Brings Opalo back to the front with the comparison open.
+    func showComparison(_ model: ProbeModel) async {
+        guard let id = comparison else { return }
+        comparison = nil
+        ReplyInbox.shared.open(id)
+        guard let bundle = Bundle.main.bundleIdentifier else { return }
+        let shown = await launch(InstalledApp(name:"Opalo",bundle:bundle),model)
+        SessionTrace.add("comparison shown: \(shown)")
     }
 
     private static func title(_ stop: Journey.Stop, in journey: Journey) -> String {

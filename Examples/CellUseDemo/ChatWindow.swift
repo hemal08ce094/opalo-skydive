@@ -171,6 +171,12 @@ private struct OutcomeMessage: View {
                 Label(title,systemImage:symbol).font(.headline).foregroundStyle(tint)
             }
             if !run.message.isEmpty { ReplyText(text:run.message) }
+            if ComparePage.exists(run.id) {
+                NavigationLink(value:run.id) {
+                    Label("See them side by side",systemImage:"rectangle.split.2x1").font(.body.weight(.semibold)).foregroundStyle(.black)
+                        .padding(.horizontal,18).padding(.vertical,10).frame(minHeight:44).background(ChatInk.lime,in:.rect(cornerRadius:14))
+                }.buttonStyle(.plain)
+            }
         }
     }
 }

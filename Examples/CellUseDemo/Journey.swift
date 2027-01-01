@@ -87,37 +87,46 @@ struct Journey: Equatable, Sendable {
 
     /// Answers from what was read, and only from that. Numbers are compared here in
     /// code, because a small model gets “which is lower” wrong.
-    static func answer(_ question: String, _ notes: [Note]) async throws -> String {
+    static func answer(_ question: String, _ notes: [Note]) async throws -> String { try await compared(question,notes).text }
+
+    /// The answer, with what was found in each place for a page of its own.
+    static func compared(_ question: String, _ notes: [Note]) async throws -> (text: String, found: [Finding]) {
+        var found = [Finding]()
         var facts = [String](), prices = [(String,Double,String)](), ratings = [(String,Double)]()
         for note in notes {
             let session = LanguageModelSession(instructions:"""
             Pull out the facts from this screen text that help answer the owner’s question.
             Copy numbers exactly as written. Leave out menus, buttons and adverts. Leave a field empty if the text doesn’t say.
             """)
-            let found = try await session.respond(to:"Question: \(question)\n\nScreen text from \(note.title):\n\(note.text.prefix(5000))",
+            let fact = try await session.respond(to:"Question: \(question)\n\nScreen text from \(note.title):\n\(note.text.prefix(5000))",
                 generating:Facts.self,options:GenerationOptions(samplingMode:.greedy,maximumResponseTokens:300)).content
-            facts.append("\(note.title): \(found.summary)" + (found.price.isEmpty ? "" : " Total price \(found.price).") + (found.rating.isEmpty ? "" : " Rating \(found.rating)."))
+            facts.append("\(note.title): \(fact.summary)" + (fact.price.isEmpty ? "" : " Total price \(fact.price).") + (fact.rating.isEmpty ? "" : " Rating \(fact.rating)."))
+            var item = Finding(title:note.title,about:fact.summary)
             // A number the model gives must really be in the text.
-            if let value = number(found.price), note.text.filter({ $0 != "," }).contains(plainNumber(found.price)) {
-                prices.append((note.title,value,found.price.filter { $0.isLetter || "$€£₹".contains($0) }))
+            if let value = number(fact.price), note.text.filter({ $0 != "," }).contains(plainNumber(fact.price)) {
+                item.price = fact.price
+                prices.append((note.title,value,fact.price.filter { $0.isLetter || "$€£₹".contains($0) }))
             }
-            if let value = number(found.rating), value <= 10, note.text.contains(plainNumber(found.rating)) { ratings.append((note.title,value)) }
+            if let value = number(fact.rating), value <= 10, note.text.contains(plainNumber(fact.rating)) { item.rating = fact.rating; ratings.append((note.title,value)) }
+            found.append(item)
         }
         var checked = [String]()
         if prices.count > 1, prices.count == notes.count, Set(prices.map { $0.2.uppercased() }).count == 1 {
             let order = prices.sorted { $0.1 < $1.1 }
+            if order[0].1 != order[1].1, let best = found.firstIndex(where:{ $0.title == order[0].0 }) { found[best].isCheaper = true }
             checked.append(order[0].1 == order[1].1 ? "The prices are the same, so price doesn’t decide it." : "\(order[0].0) is cheaper by \((order[1].1-order[0].1).formatted(.number.precision(.fractionLength(0...2)))).")
         }
         if ratings.count > 1, ratings.count == notes.count {
             let order = ratings.sorted { $0.1 > $1.1 }
+            if order[0].1 != order[1].1, let best = found.firstIndex(where:{ $0.title == order[0].0 }) { found[best].isHigherRated = true }
             checked.append(order[0].1 == order[1].1 ? "The ratings are the same, so neither wins on rating." : "\(order[0].0) has the higher rating.")
         }
         // With a price missing, or in another currency, a small model still names a winner. Say what is known instead.
         if notes.count > 1, !prices.isEmpty, checked.isEmpty {
             let missing = notes.map(\.title).filter { title in !prices.contains { $0.0 == title } }
             let known = prices.map { "\($0.0): \($0.2.isEmpty ? "" : $0.2+" ")\($0.1.formatted(.number.precision(.fractionLength(0...2))))" }.joined(separator:", ")
-            return missing.isEmpty ? "The prices are in different currencies, so I can’t say which is cheaper. \(known)."
-                : "I couldn’t find a price in \(missing.formatted(.list(type:.and))), so I can’t say which is cheaper. \(known)."
+            return (missing.isEmpty ? "The prices are in different currencies, so I can’t say which is cheaper. \(known)."
+                : "I couldn’t find a price in \(missing.formatted(.list(type:.and))), so I can’t say which is cheaper. \(known).",found)
         }
         let session = LanguageModelSession(instructions:"""
         Answer the owner’s question using only the facts given. Plain text, no headings, no lists, no markdown.
@@ -127,7 +136,7 @@ struct Journey: Equatable, Sendable {
         let text = try await session.respond(to:"Facts:\n\(facts.joined(separator:"\n"))\n\nChecked results: \(checked.isEmpty ? "none" : checked.joined(separator:" "))\n\nQuestion: \(question)",
             options:GenerationOptions(samplingMode:.greedy,maximumResponseTokens:220)).content
         // The checked result comes first, so it stands even if the wording after it is poor.
-        return (checked + [text]).joined(separator:" ")
+        return ((checked + [text]).joined(separator:" "),found)
     }
 
     /// Words to type somewhere else, made only from the pages kept.
@@ -140,9 +149,7 @@ struct Journey: Equatable, Sendable {
         let text = try await session.respond(to:"Write: \(what)\nThe owner’s whole request: \(request)\n\nPages:\n\(pages)",
             options:GenerationOptions(samplingMode:.greedy,maximumResponseTokens:200)).content
         // Return could send it early, and the keyboard bridge types plain characters only.
-        let line = text.replacingOccurrences(of:"\n",with:" ").replacingOccurrences(of:"’",with:"'").replacingOccurrences(of:"“",with:"\"").replacingOccurrences(of:"”",with:"\"")
-            .replacingOccurrences(of:"—",with:"-").replacingOccurrences(of:"–",with:"-").folding(options:.diacriticInsensitive,locale:nil)
-        return String(line.unicodeScalars.filter { (32...126).contains($0.value) })
+        return TypedText.plain(text)
     }
 
     private static func plainNumber(_ text: String) -> String {

@@ -788,6 +788,7 @@ struct PagePreview: View {
                 case "usage": RunDetails(diagnostics:live.diagnostics,account:account)
                 case "model": NavigationStack { EngineSettings() }
                 case "mic": NavigationStack { MicrophoneCheck() }
+                case "compare": NavigationStack { CompareView(id:ComparePage.sample()) }
                 case "controls": NavigationStack { ScrollView { GlidePanel(model:model).padding() }.skydivePage().navigationTitle("Other controls").navigationBarTitleDisplayMode(.inline) }
                 default: NavigationStack { PhoneSetup(model:model) }
                 }

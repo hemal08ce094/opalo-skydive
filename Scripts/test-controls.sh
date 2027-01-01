@@ -50,6 +50,8 @@ for (from,to) in [(high,low),(low,high)] {
     precondition(zip(bytes(clean),page).allSatisfy { abs(Int($0)-Int($1)) <= 1 })
 }
 precondition(CleanScreen.merge(picture(high),hidden:.null,with:picture(low)) == nil)
+precondition(TypedText.plain("Dear team,\n\n• iOS — “five” years… café 🎉") == "Dear team, - iOS - \"five\" years... cafe")
+precondition(TypedText.keepsLetters("café\n🎉") && !TypedText.keepsLetters("Hi محمد"))
 print("Screenshot and iPhone control checks passed")
 SWIFT
 swiftc -swift-version 6 $D/{PhoneControl,SiriRequest,CleanScreen}.swift "$tmp/words.swift" "$tmp/main.swift" -o "$tmp/test"

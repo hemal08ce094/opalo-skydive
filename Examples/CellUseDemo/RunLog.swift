@@ -102,6 +102,7 @@ struct Run: Identifiable, Codable, Equatable, Sendable {
     }
 
     private func save() {
+        ComparePage.keepOnly(Set(runs.map(\.id)))
         try? FileManager.default.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)
         if let data = try? JSONEncoder().encode(runs) { try? data.write(to:file,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication]) }
     }

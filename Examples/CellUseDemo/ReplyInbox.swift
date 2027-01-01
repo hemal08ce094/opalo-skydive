@@ -183,6 +183,8 @@ struct ReplyHistory: View {
                             ReplyText(text:item.note.text)
                         }.frame(maxWidth:.infinity,alignment:.leading).padding(22)
                     }.skydivePage().navigationTitle("Reply").navigationBarTitleDisplayMode(.inline)
+                } else if ComparePage.exists(id) {
+                    CompareView(id:id)
                 } else {
                     ContentUnavailableView("Reply unavailable",systemImage:"bubble.left")
                 }

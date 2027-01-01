@@ -2,6 +2,18 @@
 
 import Foundation
 
+/// The keyboard bridge types plain characters only, and Return could send a message early.
+enum TypedText {
+    static func plain(_ text: String) -> String {
+        var line = text
+        for (from,to) in ["’":"'","‘":"'","“":"\"","”":"\"","—":"-","–":"-","…":"...","•":"-"] { line = line.replacingOccurrences(of:from,with:to) }
+        line = line.components(separatedBy:.whitespacesAndNewlines).joined(separator:" ").folding(options:.diacriticInsensitive,locale:nil)
+        return String(line.unicodeScalars.filter { (32...126).contains($0.value) }).split(separator:" ").joined(separator:" ")
+    }
+    /// Emoji can go. Losing letters would change what was said.
+    static func keepsLetters(_ text: String) -> Bool { plain(text).filter(\.isLetter).count >= text.filter(\.isLetter).count }
+}
+
 /// Everyday requests Siri already does well: alarms, timers, calls, reminders,
 /// weather, music and switches. Siri asks before it sends anything.
 enum SiriRequest {

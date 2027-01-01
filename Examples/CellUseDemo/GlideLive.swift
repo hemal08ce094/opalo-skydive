@@ -64,6 +64,8 @@ private final class Events: NSObject, RTCDataChannelDelegate {
     @ObservationIgnored private var errand: Task<Void,Never>?
     @ObservationIgnored private var proposal: (step: Step, turn: Turn)?
     @ObservationIgnored private var unfinished: Turn?
+    /// A finished comparison that hasn’t been shown yet.
+    @ObservationIgnored var comparison: UUID?
     /// The owner’s words that the last question was about, such as “my bank”.
     /// What ChatGPT voice last said it was doing.
     @ObservationIgnored private var spokenWhy = ""

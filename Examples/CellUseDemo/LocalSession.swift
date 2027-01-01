@@ -83,7 +83,7 @@ extension GlideLive {
             do {
                 switch try await pursue(start,brain,model,approved:first) {
                 case .finished: RunLog.shared.end(.done); tell(nil,"")
-                case .answered(let text): RunLog.shared.end(.done,text); tell(.reply,text)
+                case .answered(let text): RunLog.shared.end(.done,text); tell(.reply,text); await showComparison(model)
                 case .stopped(let kind,let text): SessionTrace.add("goal stopped: \(text)"); RunLog.shared.end(.needsYou,text); tell(kind,text)
                 }
             } catch is CancellationError { SessionTrace.add("interrupted"); RunLog.shared.end(.stopped,"Stopped before it finished.")
@@ -98,7 +98,7 @@ extension GlideLive {
             do {
                 if siriOpen { try await dismissSiri(model) }
                 switch try await travel(start.request,model) {
-                case .answered(let text): return tell(.reply,text)
+                case .answered(let text): tell(.reply,text); return await showComparison(model)
                 case .stopped(let kind,let text): SessionTrace.add("journey stopped: \(text)"); return tell(kind,text)
                 case .finished, nil: break
                 }
@@ -444,8 +444,8 @@ extension GlideLive {
     }
 
     func type(_ text: String, _ model: ProbeModel) async -> Bool {
-        let plain = text.replacingOccurrences(of:"’",with:"'").folding(options:.diacriticInsensitive,locale:nil)
-        guard !plain.isEmpty, plain.utf8.allSatisfy({ (32...126).contains($0) }) else { return false }
+        let plain = TypedText.plain(text)
+        guard !plain.isEmpty, TypedText.keepsLetters(text) else { return false }
         var rest = Substring(plain)
         while !rest.isEmpty {
             // Sent key by key, so a pause in the picture can’t cut the words short.

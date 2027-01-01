@@ -284,7 +284,7 @@ extension GlideLive {
     /// Works on a whole request: look, decide, act, see what changed. The model makes every choice.
     /// Code here only carries out its steps, tells it how they went, and guards what can’t be undone.
     func pursue(_ start: Turn, _ brain: any GoalBrain, _ model: ProbeModel, approved: Step?) async throws -> Outcome {
-        var turn = start, allowed = approved, mistakes = 0, typed = "", visits = [String:Int](), rethinks = 0, dead = [ScreenItem]()
+        var turn = start, allowed = approved, mistakes = 0, typed = "", visits = [String:Int](), rethinks = 0, dead = [ScreenItem](), calm = ""
         let log = RunLog.shared
         ownSteps = true
         defer { ownSteps = false }
@@ -292,7 +292,10 @@ extension GlideLive {
         if turn.taken.isEmpty, allowed == nil {
             tell(.progress,"Reading your request",next:"choose the first step")
             let blank = ScreenView(image:Icons.blank,items:[])
-            if let text = try? await brain.reply(rules:GoalMove.unknowns,prompt:turn.request,screen:blank), let first = GoalMove.questions(text,in:turn.request).first {
+            if let text = try? await brain.reply(rules:GoalMove.unknowns,prompt:turn.request,screen:blank), let first = GoalMove.questions(text,in:turn.request).first(where:{ question in
+                // An app on this iPhone is never a stranger.
+                !InstalledApps.current().contains { $0.name.plain == question.words.plain }
+            }) {
                 SessionTrace.add("asking who or what “\(first.words)” is")
                 log.step("Asking you",why:"Only you know who or what “\(first.words)” is.")
                 leaveUnfinished(turn)
@@ -334,6 +337,10 @@ extension GlideLive {
             }
             screen = await naming(icons:screen,brain)
             let useless = Set(screen.items.indices.filter { index in dead.contains { $0.text == screen.items[index].text && abs($0.center.x-screen.items[index].center.x) < 0.03 && abs($0.center.y-screen.items[index].center.y) < 0.03 } })
+            // Below the clock, which changes by itself.
+            let words = screen.items.filter { $0.frame.midY > 0.08 }.map(\.text.plain).joined(separator:"\n")
+            let isCalm = !calm.isEmpty && Self.samePage(calm,words)
+            if !isCalm { calm = "" }
             let state = """
             The owner said: \(turn.request)
 
@@ -341,7 +348,7 @@ extension GlideLive {
             Your last steps, and how each went:
             \(turn.taken.isEmpty ? "none yet" : ScreenPrivacy.hide(turn.taken.suffix(12).map { "- " + $0 }.joined(separator:"\n")))
             Pages kept: \(turn.notes.isEmpty ? "none" : turn.notes.map { "“\($0.title)”, complete from its first to its last line (\($0.text.split(separator:"\n").count) lines)" }.joined(separator:"; "))
-            App opened last: \(front?.name ?? "none")
+            App opened last: \(front?.name ?? "none")\(isCalm ? "\nNot available now: wait. Nothing on this page is changing, so what was being written is finished, even if a heading says Writing. Go on to the next part" : "")
             Screen:
             \(screen.map(tried:useless))
             """
@@ -438,9 +445,13 @@ extension GlideLive {
                     turn.notes.append(.init(title:title,text:text))
                     went(move,.worked,"all of it is kept, from its first to its last line. Nothing more to scroll or read here, so go on to the next part of the request")
                 }
+            case .wait where isCalm:
+                went(move,.failed,"nothing here is changing, so waiting can’t help. Read or use what is on the page now")
             case .wait:
-                try await settle(model,seconds:45)
-                went(move,.worked,"the page has stopped changing")
+                calm = words
+                let settled = try await settle(model,seconds:45)
+                if !settled { calm = "" }
+                went(move,settled ? .worked : .unchanged,settled ? "the page has stopped changing, so an answer being written here is finished. Use it, don’t wait again" : "the page is still changing")
             case .signIn:
                 guard try await ownerSignsIn(screen,brain,model) else { leaveUnfinished(turn); return .stopped(.help,"I’m still waiting for your Face ID or code. Say “keep going” when you’re in.") }
                 went(move,.worked,"the owner signed in")
@@ -459,7 +470,7 @@ extension GlideLive {
                     went(move,.failed,"no page is kept yet"); continue
                 }
                 guard ApplePlanner.problem == nil else { return .stopped(.help,"Turn on Apple Intelligence so I can compare pages privately on this iPhone.") }
-                let answer = try await Journey.answer(turn.request,turn.notes)
+                let answer = try await explain(turn.request,turn.notes)
                 return .answered(gap.isEmpty ? answer : "\(gap)\n\n\(answer)")
             case .siri(let words):
                 guard SiriRequest.isControl(words) else { went(move,.failed,"Siri is only for switches and tools of the iPhone. Do this in its app"); continue }
@@ -694,17 +705,18 @@ extension GlideLive {
     }
 
     /// Returns when the words on screen have stayed the same for a few seconds.
-    private func settle(_ model: ProbeModel, seconds: Double) async throws {
+    @discardableResult private func settle(_ model: ProbeModel, seconds: Double) async throws -> Bool {
         let start = Date()
         var last = [String](), still = 0
         while Date().timeIntervalSince(start) < seconds {
             guard let screen = try await look(model,[]) else { try await Task.sleep(for:.milliseconds(400)); continue }
             let words = screen.items.map(\.text.plain)
             still = words == last ? still+1 : 0
-            if still == 2 { return }
+            if still == 2 { return true }
             last = words
             try await Task.sleep(for:.milliseconds(700))
         }
+        return false
     }
 
     /// Adds buttons that have no words. Their pictures are named once, then remembered.

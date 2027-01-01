@@ -124,7 +124,8 @@ extension Engine {
               engine.save(key:setup["key"] ?? "") else { return SessionTrace.add("setup not saved") }
         UserDefaults.standard.set(setup["url"],forKey:"engine.custom.url")
         UserDefaults.standard.set(setup["model"],forKey:engine.modelPreference)
-        UserDefaults.standard.set(engine.rawValue,forKey:preference)
+        // A test names its engine at launch, so the owner’s own choice stays.
+        if setup["keepChoice"] == nil { UserDefaults.standard.set(engine.rawValue,forKey:preference) }
         SessionTrace.add("setup saved for \(engine.rawValue)")
     }
 }
