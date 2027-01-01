@@ -47,7 +47,7 @@ These steps use ChatGPT voice, the default.
 | | On your iPhone |
 |:--:|:--|
 | **01** | **Connect ChatGPT.** Approve sign-in on OpenAI’s page. The app saves your session in the iPhone Keychain. |
-| **02** | **Set up phone control.** Keep Wi-Fi on and your phone upright. Allow Local Network access and the local VPN. If prompted, follow the pairing instructions below. |
+| **02** | **Set up phone control.** Keep Wi-Fi on and your phone upright. Allow Local Network access and Opalo’s own local VPN, which is built in, so there’s no other VPN app to install. If prompted, follow the pairing instructions below. |
 | **03** | **Start session.** Confirm sharing and allow the microphone. Wait for **Listening**, then say *“Open Calculator and tap seven.”* |
 | **04** | **Check the result.** Tap the Live Activity to return to Opalo. Choose **Pause** to take a break or **Stop session** to finish. |
 
