@@ -263,6 +263,7 @@ extension GlideLive {
             default:
                 lastTap = nil
                 if case .tap(let label,_) = step { lastTap = label }
+                if case .tap(_,let point) = step { await uncover(point,model) }
                 guard await perform(step,on:screen,model) else { SessionTrace.add("failed: \(name)"); RunLog.shared.mark(.failed,"The phone didn’t accept it"); return .stopped(.help,"I couldn’t do that here.") }
             }
             // Never assume a step worked. Compare the screen before and after it.
@@ -314,7 +315,10 @@ extension GlideLive {
             guard await send(["type":"computer.press","key":"home"],model) else { return .stopped(.help,"I couldn’t leave Opalo.") }
         }
         RunLog.shared.step(control.doing,why:"You asked: \(turn.request)")
-        guard let screen = try await look(model,[]), await perform(.control(control),on:screen,model) else {
+        // Just after leaving Opalo, the first picture can take longer than one look waits.
+        var seen = try await look(model,[])
+        for _ in 0..<2 where seen == nil { seen = try await look(model,[]) }
+        guard let screen = seen, await perform(.control(control),on:screen,model) else {
             RunLog.shared.mark(.failed,"The phone didn’t accept it")
             return .stopped(.help,"I couldn’t do that. Ask me again.")
         }
@@ -326,6 +330,11 @@ extension GlideLive {
     private func locate(_ target: Flow.Target, from start: ScreenView, _ model: ProbeModel, _ avoid: Set<String>) async throws -> (ScreenItem,ScreenView)? {
         var screen = start
         if let item = Flow.find(target,on:screen) { return (item,screen) }
+        // It may be under Opalo’s own window.
+        if floating.isShowing, !start.covered.isNull, let whole = try await wholeLook(model) {
+            let seen = whole.filtered { !avoid.contains($0.text.plain) }
+            if let item = Flow.find(target,on:seen) { return (item,seen) }
+        }
         // Results can take a moment to load.
         for _ in 0..<3 {
             try await Task.sleep(for:.milliseconds(800))

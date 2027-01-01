@@ -54,10 +54,10 @@ enum PhoneControl: String, CaseIterable, Sendable {
         }
     }
 
-    /// The edge swipe that opens it, as fractions of the screen. Ordinary swipes never start this close to the top.
+    /// The edge swipe that opens it, as fractions of the screen. Pulling Control Center further turns its pages. Ordinary swipes never start this close to the top.
     var swipe: (from: CGPoint, to: CGPoint)? {
         switch self {
-        case .controlCenter: (CGPoint(x:0.93,y:0.004),CGPoint(x:0.93,y:0.5))
+        case .controlCenter: (CGPoint(x:0.93,y:0.004),CGPoint(x:0.93,y:0.26))
         case .notifications: (CGPoint(x:0.3,y:0.004),CGPoint(x:0.3,y:0.62))
         default: nil
         }

@@ -597,7 +597,7 @@ extension GlideLive {
     }
 
     /// Slides Opalo’s window to the other end of the screen, off something it’s about to touch.
-    private func uncover(_ point: CGPoint, _ model: ProbeModel) async {
+    func uncover(_ point: CGPoint, _ model: ProbeModel) async {
         guard floating.isShowing, let now = try? await look(model,[]), !now.covered.isNull, now.covered.insetBy(dx:-0.02,dy:-0.02).contains(point) else { return }
         _ = await moveWindow(from:now.covered,model)
         under = nil

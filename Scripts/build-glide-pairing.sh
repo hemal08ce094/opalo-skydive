@@ -119,6 +119,24 @@ patch('Rust/DeviceHubFFI/src/protocol.rs',[
 ('                     ControlCommand::ReleaseAllInput)','''                     ControlCommand::HardwareButton(crate::model::HardwareButtonIntent {
                          button: DhHardwareButton::Home | DhHardwareButton::Lock | DhHardwareButton::VolumeUp | DhHardwareButton::VolumeDown, phase: DhButtonPhase::Tap
                      }) | ControlCommand::ReleaseAllInput)'''),
+('        KeyboardIntent::Tap { usage, modifiers } => {\n            if next.insert(usage, modifiers).is_some() {\n                return Err(invalid_keyboard_transition());\n            }\n','''        KeyboardIntent::Tap { usage, modifiers } => {
+            if next.insert(usage, modifiers).is_some() {
+                return Err(invalid_keyboard_transition());
+            }
+            if modifiers != 0 {
+                // iOS reads the key before a modifier that arrives with it, so Command-V types a v.
+                let mut held = keyboard_usages(&next)?;
+                if !previous.contains_key(&usage) {
+                    let key = KeyboardUsage::new(usage).map_err(|error| classify_hid_error(error.into(), "keyboard_input"))?;
+                    held.remove(&key);
+                }
+                cleanup.pressed_keys = next.clone();
+                sink.replace(held)
+                    .await
+                    .map_err(|error| classify_hid_error(error, "keyboard_input"))?;
+                tokio::time::sleep(INPUT_TAP_HOLD).await;
+            }
+'''),
 ('    let screenshot = stage(\n        SCREENSHOT_TIMEOUT,','''    read_probe_frame(&mut screenshot_client, emitter).await
 }
 

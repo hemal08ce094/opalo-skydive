@@ -59,6 +59,9 @@ extension PhoneControl {
              "take a screenshot of this page", "take a screen shot", "capture the screen", "capture this screen": return .screenshot
         case "open control center", "open control centre", "open the control center", "open the control centre", "show control center", "show control centre": return .controlCenter
         case "open notifications", "show notifications", "show my notifications", "open my notifications", "open notification center", "open notification centre": return .notifications
+        case "paste the screenshot", "paste screenshot", "paste that screenshot": return .pasteScreenshot
+        case "volume up": return .volumeUp
+        case "volume down": return .volumeDown
         case "lock my phone", "lock the phone", "lock my iphone", "lock the iphone", "lock the screen", "lock my screen": return .lock
         default: return nil
         }
