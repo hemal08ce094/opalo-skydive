@@ -23,12 +23,6 @@ Opalo is a voice agent for iPhone. Say what you want done, and it opens apps, ta
 > **Unofficial iOS client · v1.0 · iOS 27**<br>
 > This independent project has no affiliation with or endorsement from OpenAI, Apple or Freefall. The connection is experimental, and service changes can break sign-in or live sessions.
 
-| A request in progress | Asking before it sends |
-|:--:|:--:|
-| <img src="site/assets/screen-working.webp" width="260" alt="Opalo on iPhone listing each step of a request that uses Google Maps, ChatGPT and Gmail"> | <img src="site/assets/screen-asks.webp" width="260" alt="Opalo on iPhone asking whether to send a receipt on WhatsApp"> |
-
-Both screens show made-up requests.
-
 ## Requests across several apps
 
 Say the whole job once. Opalo reads what it needs in one app, keeps a note of it, and types it into the next.
@@ -53,25 +47,13 @@ Say the whole job once. Opalo reads what it needs in one app, keeps a note of it
 
 <a href="https://hemal08ce094.github.io/opalo-skydive/#across"><img src="site/assets/journey-amazon.webp" width="100%" alt="Amazon’s search results, where Opalo is looking for the Sony WH-1000XM5; The Sony WH-1000XM5 page on Amazon, rated 4.4; Amazon’s search results for the Bose QuietComfort Ultra; The Bose QuietComfort Ultra page on Amazon, rated 4.3; Opalo’s comparison: Sony at ₹22,490, rated 4.4, and Bose at ₹37,900, rated 4.3"></a>
 
-Recorded on 2 January 2027 on an iPhone 16 Pro, using a development build newer than the beta and an open model on my own server. These are the runs that worked. Others that day failed, and yours may too. Private details are covered, and detours are left out of the pictures. The [website](https://hemal08ce094.github.io/opalo-skydive/#across) shows each screen larger, with a caption.
-
-### More to ask
-
-| You say | Apps | What moves between them |
-|---|---|---|
-| “Compare two nights in Lisbon next weekend on Airbnb and Booking.com, then message the better one to Sam on WhatsApp.” | Airbnb, Booking.com, WhatsApp | It runs the same search twice and notes each place’s name, price and rating. Then it picks one, writes the message from those notes and asks you before it taps Send. |
-| “Open the restaurant I saved on Instagram, check its reviews on Google Maps and see what an Uber there costs.” | Instagram, Google Maps, Uber | The restaurant’s name comes from the post and becomes the search in Google Maps. The address from Google Maps becomes the destination in Uber. It tells you the fare and leaves the booking to you. |
-| “Find the Sony WH-1000XM5 on Amazon and eBay, and add both prices to my shopping page in Notion.” | Amazon, eBay, Notion | It keeps the price, seller and delivery date from each listing, then types them into the Notion page you named. Nothing goes in a basket. |
-| “Take the last three songs I liked on Spotify and find a live version of each on YouTube.” | Spotify, YouTube | It notes three titles and artists, then searches YouTube once for each. If one has no live version, it says so and carries on with the others. |
-
-**How the details travel.** Apps on an iPhone can’t see inside each other. Opalo reads the words on screen, as you would, and after every step it updates a short note of what’s finished, what’s left and what it learned. When an answer needs a whole page, it scrolls to the end and keeps the page until the request is done. If a step changes nothing, it tries another way or tells you what’s missing.
+Recorded on 2 January 2027 on an iPhone 16 Pro, using an open model on my own server. These are the runs that worked. Others that day failed, and yours may too. Private details are covered, and detours are left out of the pictures. The [website](https://hemal08ce094.github.io/opalo-skydive/#across) shows each screen larger, with a caption.
 
 **What to expect**
 
-- The four requests in the table are ideas to try, not recorded runs. Long requests can take minutes, and they can go wrong, so watch the screen.
-- They need a capable model, such as OpenAI, Claude or Gemini with your own key. Apple’s on-device model is best for short requests.
+- Long requests can take minutes, and they can go wrong, so watch the screen.
+- They need a capable model, such as OpenAI, Claude or Gemini with your own key.
 - With an API-key model, Opalo asks before it sends, pays or deletes, unless you turn on Autonomous Drive. Signing in is always yours to do.
-- It carries words and numbers. A photo or file can only move if the app has its own Share button for it.
 
 The apps named here belong to their owners, who have no connection to this project.
 
@@ -82,7 +64,7 @@ Choose one in **Settings → Model**. Your choice decides what leaves the phone.
 | Model | What it receives | What you need |
 |---|---|---|
 | ChatGPT voice (default) | Your live screen and microphone | A ChatGPT account with Skydive access |
-| Apple on-device | Nothing leaves the iPhone | Apple Intelligence. Best for short, clear requests |
+| Apple on-device | Your request and screen stay on the iPhone | Apple Intelligence. Best for short, clear requests |
 | OpenAI, Claude or Gemini | Your request and the text on screen. Screenshots only if you turn them on | Your own API key. The provider may charge you |
 | Other server | The same as above, sent to the address you enter | An HTTPS service with OpenAI-style chat |
 
@@ -141,76 +123,17 @@ open CellUseDemo.xcodeproj
 
 The [build script](Scripts/build-macos.sh) fetches the pinned dependencies, builds the Rust bridge, generates the Xcode project, compiles an unsigned device build, and runs the Swift package tests. Select the **CellUseDemo** scheme and your iPhone in Xcode. Choose **Product → Run** to sign and install **Opalo**.
 
-## Opening apps
-
-Try “Open Spotify”, “Open Clock” or “Open Apple Maps”. Opalo keeps one app-service connection per paired session and handles launches alongside screenshot capture. It doesn’t terminate running apps or pass arguments. If the app service is unavailable, Opalo can still use Home or Search. Check the destination since a successful request doesn’t guarantee the app came to the front.
-
-Use **Settings → Open apps directly** to turn this feature on or off. **Usage & history** separates time waiting for a launch request to be picked up, time spent in the app service and time waiting for the next screen.
-
-For a fixed alarm routine, create a shortcut called **Skydive Alarms** in Apple Shortcuts. Choose your usual alarms and set the action to **Turn On** so running it twice doesn’t turn them off. Test it, then enable **Settings → Use my alarm shortcut**. Say “Run my alarm shortcut” from the listening screen. Only enable this if you trust the shortcut, since it can run all its actions. Opalo sends no parameters and allows one attempt per session. Requests for specific time ranges still use visual control in Clock.
-
 ## Privacy and control
 
 > [!IMPORTANT]
 > With ChatGPT voice, **Start session** shares your microphone and entire screen, including visible notifications. After the first confirmation, sharing starts with one tap. Returning to the app keeps sharing active until you pause or stop.
 
-- **Your controls** · Use **Settings → Ask before sharing next time** to restore the confirmation. Sign out in Settings to remove the saved ChatGPT session.
-- **Your data** · The local report records timings, command categories and outcomes. It excludes screenshots, audio, transcripts, typed text and coordinates. Opalo keeps the latest 20 reports on this iPhone, including start dates and build numbers. Use **Settings → Usage & history → Delete history** to clear them.
-- **Your usage** · **Settings → Usage & history** shows available account limits and estimates the change during a session. Rounding, delayed updates and other activity can affect the estimate.
-- **Your safety** · A delivered tap can still hit the wrong target. Supervise actions, silence sensitive notifications and pause before opening private screens. Avoid purchases, passwords and destructive actions.
+- **Your controls** · Use **Settings → Ask before sharing next time** to restore the confirmation. Signing out removes the saved ChatGPT session.
+- **Your data** · Requests, replies and run reports stay on this iPhone until you delete them.
+- **Usage statistics** · The TestFlight beta sends anonymous counts to PostHog: where setup, sessions or requests fail, how long they took, crashes, and your iPhone model, iOS version and language. They never include what you say, app names, messages or anything on screen. Turn them off in **Settings → Share anonymous usage statistics**. Builds you make yourself send nothing.
+- **Your safety** · A tap can still hit the wrong target. Supervise actions, silence sensitive notifications and pause before opening private screens.
 
-### Starting with the Action Button
-
-On supported iPhones, open **Settings → Action Button → Shortcut → Choose a Shortcut** and select **Start Opalo**. Press and hold the button to launch the app. The shortcut requires local authentication and follows the same sign-in, setup and sharing preferences as the Start button. It leaves an active or paused session alone.
-
-### Reading feedback and reviewing a run
-
-The compact Dynamic Island shows five microphone bars while listening, and switches to a short preview when Opalo replies. The app checks the latest sound levels every 40 ms while backgrounded and skips redundant updates. The flower turns as Opalo performs actions or changes state. iOS controls how often the display refreshes. Press and hold to read the full preview. Opalo asks iOS to expand the Island only for answers, explicit spoken replies, and issues or questions for you. Routine UI actions stay quiet. Progress updates stay quiet. iOS controls expansion and may play a sound. If screen updates or touch control stall, press and hold the Island for recovery instructions.
-
-Choose **Settings → Hide reply previews** to keep reply text in Opalo. If Live Activities are unavailable, you can still read answers in the app.
-
-Tap the **speech bubbles** at the top left to read, copy or share a reply. The latest 30 replies are stored in a protected file on this iPhone, excluded from backups and separate from run reports. Swipe to delete one, use the trash button to clear all, or sign out to erase history. Opening replies keeps the current session sharing. Pause first to keep past answers off the shared screen.
-
-Open **Settings → Usage & history** and choose a run. The timeline shows when a command arrived for processing, how long it spent waiting in the queue, and how long the app waited for a new screen after delivery. The scroll categories describe finger travel as a fraction of the screen (8%, 25%, or 64%). Actual list movement depends on the app. The timeline keeps the latest 512 events per run. Help and reply events record their category only.
-
-### Screen capture and microphone
-
-Opalo streams a sequence of screenshots over WebRTC. It skips duplicate frames, waits for fresh images after taps and checks whether a list is still moving after a scroll. Fast animations can still make the next action take longer.
-
-Use **Settings → Test microphone** to check sound locally without starting a session. **Test phone control** checks screenshot capture over the local VPN. Neither test sends audio or screenshots to OpenAI.
-
-<details>
-<summary><strong>Why we left out HEVC capture and Automation Mode</strong></summary>
-
-- **HEVC display streaming.** During testing, both Opalo and Voice Memos received silence, even after Opalo closed. Restarting the iPhone restored sound. An [Apple engineer explains](https://developer.apple.com/forums/thread/837948) that interactive Device Hub sessions disable microphone and camera input for privacy. That makes the display service a likely cause. We couldn't confirm why the silence persisted or isolate the codec itself.
-- **Automation Mode.** We tried reading the accessibility state of switches before tapping them. iOS sometimes requested a passcode on every session, startup could stall, and the automation indicator sometimes remained after Stop. This build uses screenshots to locate controls. Check important results, especially alarms.
-
-</details>
-
-## Inside the app
-
-| Layer | What it does |
-|---|---|
-| [SwiftUI](Examples/CellUseDemo/GlideHome.swift) · [Metal](Examples/CellUseDemo/SkydiveGlass.swift) | Renders the glass mark and manages session controls. The animation respects Reduce Motion. |
-| [WebRTC](Examples/CellUseDemo/GlideLive.swift) | Carries microphone audio, screen frames, commands and acknowledgments directly between the phone and Opalo. |
-| [Frame processing](Examples/CellUseDemo/SkydiveRenderer.swift) | Resizes screen images off the main thread and skips identical frames when the screen is idle. |
-| [Touch delivery](Examples/CellUseDemo/GlideCommands.swift) | Maintains contact through a drag and rejects queued input from an earlier screen after navigation. |
-| [Live Activity](Examples/SkydiveActivity/SkydiveWidget.swift) | Shows sharing status on the Lock Screen and short replies in the expanded Dynamic Island. |
-| [Local diagnostics](Examples/CellUseDemo/GlideDiagnostics.swift) | Records the last run and separates screen processing time from command execution. |
-
-<details>
-<summary><strong>Run the app checks on macOS</strong></summary>
-
-```sh
-set -e
-for check in audio live reconnect login diagnostics renderer glass; do
-  bash "Scripts/test-${check}.sh"
-done
-```
-
-The glass test needs a Metal-capable Mac. These checks cover local behavior. Voice recognition, account access and accurate placement on the Home Screen still require a physical-device test.
-
-</details>
+[Using Opalo](Docs/using-opalo.md) covers the Action Button, replies, run reports, opening apps and how it works inside.
 
 ## Questions
 
@@ -222,16 +145,7 @@ OpenAI offers [Skydive](https://openai.com/index/meet-skydive/) in the ChatGPT d
 
 [Freefall](https://github.com/walidboulanouar/freefall) is an open-source agent for desktop computers. Opalo is a different project by a different author. If you want to talk to an agent and have it tap through apps on an iPhone, that is what Opalo does.
 
-### How do the three compare?
-
-| | Opalo | OpenAI Skydive | Freefall |
-|---|---|---|---|
-| Controls | iPhone apps | Computer apps | Computer apps |
-| Runs on | iOS 27 | ChatGPT desktop app for Mac and Windows | Mac, with Windows and Linux in preview |
-| Models | ChatGPT voice, Apple on-device, OpenAI, Claude, Gemini or your own server | OpenAI’s | OpenAI, Claude, Gemini, OpenRouter or a local model |
-| Source code | Published to read, see [License](#license) | Closed | Open, MIT |
-
-Checked on 1 January 2027.
+[See how the three compare](https://hemal08ce094.github.io/opalo-skydive/#compare).
 
 ### Does it need a jailbreak, or a Mac while it runs?
 
@@ -241,16 +155,6 @@ No to both. It uses Developer Mode and iOS 27’s nearby-device pairing. Some iP
 
 No. It runs on iPhone only.
 
-## Future features
-
-**Optional spoken replies** · Opalo could use Grok text-to-speech to read replies aloud while you’re using another app. Only the reply text would go to Grok. Opalo would keep handling microphone input and phone control, and you could still read each reply in your inbox.
-
-## Credits
-
-Opalo: Skydive is by Hemal Modi. Parts are by Juan Quenga, used with written permission. It is built on [cell-use](https://github.com/Raynan00/cell-use/tree/61871a1df2ffe9850c13b599318b6c4e4292daee), [DeviceHub](https://github.com/JaviSoto/device-hub-ios), [idevice](https://github.com/jkcoxson/idevice) and [WebRTC](https://github.com/stasel/WebRTC). The live connection follows [Freefall’s protocol notes](https://github.com/colonelpanic8/freefall/blob/main/docs/protocol.md).
-
-This project is independent of OpenAI. See [CHANGES-OPALO.md](CHANGES-OPALO.md) for what is new, and [LICENSE](LICENSE), [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md) for attribution.
-
 ## License
 
-Files marked “Copyright © 2026 Hemal Modi. All rights reserved.” are published to read. They are not open source, and using them needs written permission. Code from cell-use and the parts by Anand Agarawala stay under the [Apache License 2.0](LICENSE). Libraries keep their own licenses.
+Files marked “Copyright © 2026 Hemal Modi. All rights reserved.” are published to read. They are not open source, and using them needs written permission. Code from cell-use and the parts by Anand Agarawala stay under the [Apache License 2.0](LICENSE). Libraries keep their own licenses. Attribution is in [NOTICE](NOTICE), [third-party notices](THIRD_PARTY_NOTICES.md) and [CHANGES-OPALO.md](CHANGES-OPALO.md).
