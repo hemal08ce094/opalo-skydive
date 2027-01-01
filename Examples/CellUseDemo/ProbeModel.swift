@@ -488,6 +488,9 @@ final class ProbeModel {
     func pairingMark() async -> Int { await routeDiagnostics?.mark ?? 0 }
     func pairingRefusals(after mark: Int) async -> Int { await routeDiagnostics?.refusals(after:mark) ?? 0 }
 
+    /// The failure as one fixed word, for anonymous statistics.
+    var failureWord: String? { lastFailure.map { "\($0)" } }
+
     /// Problems only the person can solve. Anything else is worth another try.
     var needsPerson: Bool {
         switch lastFailure {

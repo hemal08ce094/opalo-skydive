@@ -144,7 +144,7 @@ struct GlideHome: View {
     private func beginSharing() {
         if !ready { usingCode = false; authorize = true }
         else if !canStart { setup = true }
-        else if let blocked = engine.problem { problem = blocked }
+        else if let blocked = engine.problem { problem = blocked; failed("model_not_ready") }
         else if consented { startSession() }
         else { share = true }
     }
@@ -170,6 +170,8 @@ struct GlideHome: View {
         }
     }
 
+    private func failed(_ reason: String) { UsageStats.shared.count("session_failed",["engine":.text(engine.rawValue),"reason":.text(reason)]) }
+
     private func startSession() {
         guard reconnect == nil, !live.active, ready else { return }
         problem = ""
@@ -189,6 +191,7 @@ struct GlideHome: View {
                 live.start(model,account,meter:meter,tappedAt:tap)
             } catch {
                 guard !Task.isCancelled else { return }
+                failed(error is GlideReconnectError ? "connect_\(error)" : model.failureWord ?? "unreachable")
                 switch error as? GlideReconnectError {
                 case .pairing, .choose: setup = true
                 case .tunnel: problem = "Opalo couldn’t start its local VPN. Check for another active VPN and try again."
@@ -419,7 +422,7 @@ struct GlideHome: View {
             if phase == .active, UserDefaults.standard.string(forKey:"setupGuide") != nil { setup = true }
             #endif
             model.sceneChanged(isBackground:phase == .background, streamingAudio:live.streaming)
-            if phase == .active { handleShortcut(); Task { await ScreenPicture.shared.saveWaiting() } }
+            if phase == .active { UsageStats.shared.count("app_opened",["engine":.text(engine.rawValue),"paired":.flag(returning)]); handleShortcut(); Task { await ScreenPicture.shared.saveWaiting() } }
         }
     }
 }
@@ -518,6 +521,7 @@ private struct SkydiveSettings: View {
                 }
                 ReplyPreferences()
                 FloatingPreferences()
+                StatsPreference()
                 Section {
                     Button { checkingPhone = true } label: {
                         HStack {
@@ -797,3 +801,14 @@ struct PagePreview: View {
     }
 }
 #endif
+
+private struct StatsPreference: View {
+    @AppStorage(UsageStats.preference) private var isOn = true
+    var body: some View {
+        Section {
+            Toggle("Share anonymous usage statistics",isOn:$isOn).onChange(of:isOn) { UsageStats.shared.changed() }
+        } footer: {
+            Text("Shows where setup, sessions or requests fail, how long they took, crashes, and your iPhone model, iOS version and language. It never includes what you say, app names, messages or anything on your screen. Sent to PostHog in the US without your name or IP address.")
+        }
+    }
+}

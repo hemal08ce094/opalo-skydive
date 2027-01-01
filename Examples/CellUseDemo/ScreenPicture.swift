@@ -15,11 +15,14 @@ import UniformTypeIdentifiers
     /// Kept until the session ends, so it can be pasted into a chat.
     private(set) var latest: Data?
     private(set) var result = Result.failed
+    /// The app the latest picture was pasted into, so it isn’t added twice.
+    private(set) var pastedIn: String?
     private let waiting = URL.applicationSupportDirectory.appending(path:"Screenshots/waiting.png")
 
     func keep(_ image: CGImage) async {
         guard let png = Self.png(image) else { latest = nil; result = .failed; return }
         latest = png
+        pastedIn = nil
         switch PHPhotoLibrary.authorizationStatus(for:.addOnly) {
         case .authorized, .limited: result = await Self.save(png) ? .saved : .failed
         case .notDetermined:
@@ -49,7 +52,9 @@ import UniformTypeIdentifiers
         return UIPasteboard.general.changeCount != before
     }
 
-    func forget() { latest = nil }
+    func pasted(in app: String) { pastedIn = app }
+
+    func forget() { latest = nil; pastedIn = nil }
 
     /// What the model is told, so it knows what it can do next.
     var outcome: String {

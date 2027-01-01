@@ -266,7 +266,8 @@ enum StepGuard {
         if case .tap(let label,_) = step {
             let name = label.plain
             if let word = sensitive.first(where:{ name == $0 || name.hasPrefix($0 + " ") }),
-               !said.hasWords(of:word), !said.hasWords(of:name) {
+               // Asking for a message to be sent isn’t a yes to this one. Asking for the button is.
+               !said.hasWords(of:word) && !said.hasWords(of:name) || word == "send" && !["tap","press","click"].contains(String(said.prefix { $0 != " " })) {
                 return .ask("Should I tap “\(label)”?")
             }
         }
@@ -301,6 +302,8 @@ struct Turn: Sendable {
     var later: [String] = []
     /// Pages read so far. They stay on this iPhone.
     var notes: [Journey.Note] = []
+    /// The owner was asked which of several payments or records they meant.
+    var hasChosen = false
 
     func adding(_ words: String) -> Turn { var turn = self; turn.request += ", then " + words; return turn }
 

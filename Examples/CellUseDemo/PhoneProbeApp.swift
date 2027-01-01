@@ -10,6 +10,7 @@ struct PhoneProbeApp: App {
     init() {
         SessionActivity.clearPreviousSessions()
         ContinuedWork.shared.prepareConfiguration()
+        UsageStats.shared.begin()
         #if DEBUG
         Engine.takeSetup()
         StayAwake.begin()

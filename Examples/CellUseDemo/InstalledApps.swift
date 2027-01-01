@@ -58,6 +58,13 @@ enum InstalledApps {
             let starts = names.filter { $0.0.hasPrefix(said) }
             if starts.count == 1 { return starts[0].1 }
         }
+        // “Wio” is “Wio Personal” when no other app’s name starts with that word.
+        func parts(_ text: String) -> [String] { text.split(separator:" ").map { key(String($0)) } }
+        let words = parts(spoken), led = apps.filter { app in
+            let name = parts(app.name)
+            return !words.isEmpty && name.count > words.count && Array(name.prefix(words.count)) == words
+        }
+        if led.count == 1 { return led[0] }
         // Allow one misheard letter in five, but only with a clear winner.
         guard said.count >= 5 else { return nil }
         let near = names.map { (distance(said,$0.0),$0.1) }.filter { $0.0 <= said.count/5 }.sorted { $0.0 < $1.0 }

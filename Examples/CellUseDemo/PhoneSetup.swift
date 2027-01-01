@@ -140,6 +140,11 @@ struct PhoneSetup: View {
         .onChange(of:code,initial:true) { _, code in if let code { guide.show(code,paired:false) } }
         .onChange(of:model.pairedNow) { _, paired in if paired { guide.show(nil,paired:true) } }
         .onChange(of:stage) { _, now in if ![.pair,.pairing,.finding].contains(now) { guide.end(); guide.show(nil,paired:false) } }
+        .onChange(of:stage,initial:true) { _, now in
+            var details: [String:UsageStats.Value] = ["step":.text("\(now)"),"returning":.flag(returning)]
+            if now == .failed { details["reason"] = .text(model.failureWord ?? "other") }
+            UsageStats.shared.count("setup_step",details)
+        }
         .onDisappear { guide.end() }
         .onAppear {
             if let sample {
@@ -175,6 +180,10 @@ struct PhoneSetup: View {
                 item("network","Local network","Tap Allow so Opalo can find this iPhone.")
                 item("shield","VPN configuration","Tap Allow to connect Opalo to this phone. This can replace another active VPN. Your regular internet traffic stays outside Opalo.")
             }.card()
+            if !returning {
+                Text("Opalo shares anonymous statistics to find bugs, never what you say or what’s on screen. Turn this off in Settings.")
+                    .font(.footnote).foregroundStyle(ChatInk.quiet).multilineTextAlignment(.center)
+            }
         case .pair, .pairing:
             GuideView(guide:guide).aspectRatio(4/3,contentMode:.fit)
                 .clipShape(RoundedRectangle(cornerRadius:24)).privacySensitive()

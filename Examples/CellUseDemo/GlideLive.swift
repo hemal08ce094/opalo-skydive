@@ -550,7 +550,9 @@ private final class Events: NSObject, RTCDataChannelDelegate {
         cursor.screen = ScreenShape.place(originalSize,on:canvas)
         let id = generation
         feedback = NavigationFeedback()
+        diagnostics.onFinish = { [engine] in UsageStats.shared.ended($0,engine) }
         diagnostics.start(at:origin,tappedAt:tappedAt)
+        UsageStats.shared.count("session_started",["engine":.text(engine.rawValue)])
         usageAccount = account
         diagnostics.measureStart(meter)
         failure = .connectionFailed

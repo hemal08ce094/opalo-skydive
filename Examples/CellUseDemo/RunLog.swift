@@ -31,6 +31,8 @@ struct Run: Identifiable, Codable, Equatable, Sendable {
     static let shared = RunLog()
     private(set) var runs: [Run] = []
 
+    /// Told how each request ended, without its words.
+    @ObservationIgnored var onEnd: ((Run) -> Void)?
     @ObservationIgnored private let file = URL.applicationSupportDirectory.appending(path:"Runs/runs.json")
 
     init() {
@@ -88,6 +90,7 @@ struct Run: Identifiable, Codable, Equatable, Sendable {
         runs[last].outcome = outcome
         runs[last].message = message
         save()
+        onEnd?(runs[last])
     }
 
     func remove(_ id: UUID) { runs.removeAll { $0.id == id && $0.outcome != .working }; save() }
