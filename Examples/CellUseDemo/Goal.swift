@@ -486,31 +486,32 @@ extension GlideLive {
             switch move.action {
             case .read(let title):
                 try await settle(model,seconds:30)
-                // The pictures are looked at while the rest of the page is read, so this adds no wait.
-                var looks = [Task<Journey.Seen?,Never>](), known = [Journey.Seen]()
-                let wanted = Journey.asks(turn.request)
-                defer { looks.forEach { $0.cancel() } }
+                let wanted = Journey.asks(turn.request), isComparing = Journey.compares(turn.request)
+                // A page read without a name is about whatever the reason for reading it and the request both mention.
+                let asked = Set(turn.request.plain.split(separator:" "))
+                let subject = title.plain == "page" ? move.why.plain.split(separator:" ").filter { $0.count > 3 && asked.contains($0) }.joined(separator:" ") : title
+                var pages = [ScreenView]()
+                // What decides a comparison is near the top. Further down are reviews and adverts.
                 let text = try await readPage(model) { page in
-                    guard wanted else { return false }
-                    // What decides a comparison is near the top. Further down are reviews and adverts.
-                    if Journey.Seen.first(known)?.isComplete == true { return looks.count > 2 }
-                    guard looks.count < 5 else { return false }
-                    looks.append(Task { 
-                        var seen = await brain.seen(page,about:move.why)
-                        // Without leave to send pictures, this iPhone looks for itself.
-                        if seen == nil { seen = await Journey.look(at:page.image,text:page.items.map(\.text).joined(separator:"\n"),wanted:title) }
-                        if let seen { known.append(seen) }; return seen })
-                    return false
+                    if wanted, pages.count < 5 { pages.append(page) }
+                    return isComparing && pages.count == 5
                 }
                 if text.count < 40 { went(move,.failed,"no text found on this page") }
                 else if let kept = turn.notes.first(where:{ Self.samePage($0.text,text) }) { went(move,.unchanged,"already kept as “\(kept.title)”, so reading it again adds nothing") }
                 else {
                     var screens = [Journey.Seen]()
-                    for look in looks { if let seen = await look.value { screens.append(seen) } }
+                    // Looked at after reading, because both use the same chip, and only where the wanted thing is named.
+                    for page in pages.filter({ Journey.Seen.isNamed(subject,in:$0.items.map(\.text).joined(separator:"\n")) }).prefix(3) {
+                        var seen = await brain.seen(page,about:move.why)
+                        // Without leave to send pictures, this iPhone looks for itself.
+                        if seen == nil { seen = await Journey.look(at:page.image,text:page.items.map(\.text).joined(separator:"\n"),wanted:subject) }
+                        if let seen { screens.append(seen) }
+                        if Journey.Seen.first(screens)?.isComplete == true { break }
+                    }
                     let seen = Journey.Seen.first(screens)
                     if let seen { SessionTrace.add("   seen: \(seen.name) | price \(seen.price.isEmpty ? "none" : "found") | rating \(seen.rating)") }
                     turn.notes.append(.init(title:title,text:text,seen:seen))
-                    went(move,.worked,"all of it is kept, from its first to its last line. Nothing more to scroll or read here, so go on to the next part of the request")
+                    went(move,.worked,"what matters on it is kept. Nothing more to scroll or read here, so go on to the next part of the request")
                 }
             case .wait where isCalm:
                 went(move,.failed,"nothing here is changing, so waiting can’t help. Read or use what is on the page now")
@@ -653,6 +654,15 @@ extension GlideLive {
         await uncover(field.center,model)
         _ = await tap(field.center,model)
         try? await Task.sleep(for:.milliseconds(600))
+        func held(_ screen: ScreenView) -> String? {
+            screen.items.filter { abs($0.frame.midY-field.frame.midY) < 0.03 && abs($0.frame.minX-field.frame.minX) < 0.06 }.map(\.text).max { $0.count < $1.count }
+        }
+        let before = try? await look(model,[],live:true)
+        if await eraseAll(model), let now = try? await look(model,[],live:true) {
+            // Empty now, or it only ever held its hint, such as “Search”.
+            let left = held(now).map(LocalText.letters)
+            if left == nil || left != LocalText.letters(field.text) || left == before.flatMap(held).map(LocalText.letters) { return }
+        }
         // Long text wraps. Delete a line at a time from the end, until deleting changes nothing.
         var line = field.text, keys = 3
         for _ in 0..<8 {
@@ -691,7 +701,7 @@ extension GlideLive {
     private func readPage(_ model: ProbeModel, each: (ScreenView) -> Bool = { _ in false }) async throws -> String {
         // A long answer often opens at its end.
         var page = try await look(model,[],live:true)
-        for _ in 0..<5 { guard let now = page, let up = try await scrolled(down:false,from:now,model) else { break }; page = up }
+        for _ in 0..<5 { guard let now = page, let up = try await scrolled(down:false,from:now,tries:1,model) else { break }; page = up }
         var lines = [String](), seen = Set<String>()
         for _ in 0..<12 {
             guard let screen = page else { break }
@@ -704,8 +714,8 @@ extension GlideLive {
     }
 
     /// Scrolls once and returns what shows then. Nil when there’s nothing further that way.
-    private func scrolled(down: Bool, from before: ScreenView, _ model: ProbeModel) async throws -> ScreenView? {
-        for attempt in 0..<2 {
+    private func scrolled(down: Bool, from before: ScreenView, tries: Int = 2, _ model: ProbeModel) async throws -> ScreenView? {
+        for attempt in 0..<tries {
             guard await perform(.scroll(down:down),on:before,model) else { return nil }
             // The swipe already waits for a new picture. A page that didn’t move gets a little longer.
             try await Task.sleep(for:.milliseconds(attempt == 0 ? 150 : 450))
@@ -822,8 +832,11 @@ extension ScreenView {
     /// `tried` marks buttons that did nothing when tapped, so they aren’t tried again.
     func map(tried: Set<Int>, said: String = "") -> String {
         var rows = [(y: CGFloat, height: CGFloat, text: String)]()
+        let words = ScreenView(image:image,items:items.filter { !$0.text.hasSuffix(" icon") })
+        // A search box near the top still holding old words starts with its magnifying glass, read as a Q.
+        let search = PlainCommands.searchField(words) ?? words.items.first { $0.frame.midY < 0.14 && $0.frame.minX < 0.25 && $0.text.hasPrefix("Q ") }
         for (index,item) in items.prefix(110).enumerated() {
-            let entry = "[\(index+1)] \(ScreenPrivacy.hide(item.text,said:said))" + (tried.contains(index) ? " (already tapped, does nothing)" : "")
+            let entry = "[\(index+1)] \(ScreenPrivacy.hide(item.text,said:said))" + (item == search ? " (search field, type here)" : "") + (tried.contains(index) ? " (already tapped, does nothing)" : "")
             if let last = rows.last, abs(last.y-item.frame.midY) < max(last.height,item.frame.height)*0.5 {
                 rows[rows.count-1].text += "  " + entry
             } else { rows.append((item.frame.midY,item.frame.height,entry)) }

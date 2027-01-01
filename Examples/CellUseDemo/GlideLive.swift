@@ -942,6 +942,21 @@ private final class Events: NSObject, RTCDataChannelDelegate {
         return true
     }
 
+    /// Selects everything in the field and deletes it in one go.
+    func eraseAll(_ model: ProbeModel) async -> Bool {
+        guard !Task.isCancelled, searchable(model), let device else { return false }
+        delivering = true
+        defer { delivering = false }
+        do {
+            try await device.command(.keyTap(.character("a"),modifiers:.command))
+            try await Task.sleep(for:.milliseconds(120))
+            try await device.command(.keyTap(.delete,modifiers:[]))
+            try await Task.sleep(for:.milliseconds(120))
+        } catch { return false }
+        lastAction = Date()
+        return true
+    }
+
     private func pressReturn(_ model: ProbeModel) async -> Bool {
         guard !Task.isCancelled, searchable(model), let device else { return false }
         do { try await device.command(.keyTap(.return,modifiers:[])) } catch { return false }

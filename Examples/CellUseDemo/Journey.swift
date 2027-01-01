@@ -27,13 +27,16 @@ struct Journey: Equatable, Sendable {
 
         init(name: String, price: String, rating: String) { (self.name,self.price,self.rating) = (name,price,rating) }
 
+        /// Half the words, and every word with a number in it, or another model of the same make passes.
+        static func isNamed(_ wanted: String, in text: String) -> Bool {
+            let words = Set(wanted.plain.split(separator:" ").map(String.init).filter { $0.count > 2 }), shown = Set(text.plain.split { $0.isWhitespace }.map(String.init))
+            return !words.isEmpty && words.intersection(shown).count*2 >= words.count && words.filter { $0.contains(where:\.isNumber) }.isSubset(of:shown)
+        }
+
         /// For a small model, which also reads adverts and misses digits. Kept only if it names the
         /// wanted thing, with a price whose digits text recognition saw too. Nil if it’s about something else.
         func checked(wanted: String, text: String) -> Seen? {
-            let words = Set(wanted.plain.split(separator:" ").map(String.init).filter { $0.count > 2 }), named = Set(name.plain.split(separator:" ").map(String.init))
-            // Half the words, and every word with a number in it, or another model of the same make passes.
-            guard !words.isEmpty, words.intersection(named).count*2 >= words.count,
-                  words.filter({ $0.contains(where:\.isNumber) }).isSubset(of:named) else { return nil }
+            guard Self.isNamed(wanted,in:name) else { return nil }
             var sure = self
             let sum = price.prefixMatch(of:/[^0-9]{0,4}[0-9][0-9,]*(?:\.[0-9]{1,2})?/).map { String($0.output) } ?? ""
             let whole = sum.split(separator:".").first.map { $0.filter(\.isNumber) } ?? ""
@@ -58,6 +61,12 @@ struct Journey: Equatable, Sendable {
 
     private static let signs = ["compare","comparison","difference","differences","better","best","cheaper","cheapest","versus","vs","summarise","summarize","summary",
         "which one","which is","find out","work out","how much did","how much is","total","add up","check whether","check if","tell me what","tell me about","tell me which"]
+
+    /// The owner wants things set against each other.
+    static func compares(_ request: String) -> Bool {
+        let said = request.plain
+        return ["compare","comparison","difference","differences","better","best","cheaper","cheapest","versus","vs","which one"].contains { said.hasWords(of:$0) }
+    }
 
     /// The owner wants an answer worked out from what’s read.
     static func asks(_ request: String) -> Bool {
