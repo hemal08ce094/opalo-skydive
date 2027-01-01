@@ -71,6 +71,8 @@ struct GoalMove: Equatable {
         case signIn
         /// Put words together from the pages kept, on this iPhone, and type them.
         case write(String)
+        /// Put what an app’s own copy button copied into a field, exactly as it was.
+        case paste
         /// A switch or setting of the iPhone itself, asked for through Siri.
         case siri(String)
     }
@@ -93,6 +95,7 @@ struct GoalMove: Equatable {
         func short(_ text: String) -> String { text.count > 30 ? text.prefix(29).trimmingCharacters(in:.whitespaces) + "…" : text }
         switch action {
         case .read(let title): return "Reading \(short(title))"
+        case .paste: return "Pasting what I copied"
         case .report: return "Working out the answer"
         case .wait: return "Waiting for the page"
         case .signIn: return "Your turn to sign in"
@@ -121,6 +124,7 @@ struct GoalMove: Equatable {
         case .read(let title): "read_page “\(title)”"
         case .report: "answered"
         case .wait: "waited"
+        case .paste: "pasted what was copied"
         case .signIn: "waited for the owner to sign in"
         case .write(let what): "wrote and typed \(what.prefix(60))"
         case .siri(let words): "asked Siri “\(words.prefix(60))”"
@@ -150,11 +154,13 @@ struct GoalMove: Equatable {
     read_page with text: the name of the thing or person the page is about, at most 5 words. Scrolls the open page to its end and keeps all of it, with its private details, for later
     write with item and text: item is the text field’s number, text says in a few words what to put there, such as “the note from ChatGPT”. Copies it whole, or composes it, from the pages kept and types it there, also in one step. \
     Always use write, never type, for words that come from a page you kept
+    paste with item: item is the text field’s number. Puts in exactly what you last copied with an app’s copy button. \
+    To take a text from one app to another, such as an assistant’s answer, tap its copy button or icon, open the other app and paste. This is better than read_page and write, which can change words
     report with text: only what couldn’t be found, in one short sentence, or empty. Never the answer or the comparison itself. Answers the owner from the pages kept. Use it to compare, summarise or find something out
     answer with text, when the answer is short and on the screen
     ask with text: a short question about a fact or choice that only the owner knows. Never ask them to tap, open, scroll, type, check or find something: that is your job. Add "remember": their exact words the question is about, or empty
     sign_in: when the screen wants a password, PIN, code or Face ID. The owner does it. Never type or tap these yourself
-    done: only when the screen shows that everything asked for has happened
+    done: only when the screen shows that everything asked for has happened. Use it, not report, when the owner asked you to do something rather than find something out
 
     effect is what the step causes: none; send (a person or company gets it); pay (money moves); access (locks, unlocks, limits, permissions, security); delete; share; install; agree; change. Be honest. \
     Opening a page, menu or share sheet is none. Sending a question to an AI assistant or a search is none.
@@ -238,6 +244,7 @@ struct GoalMove: Equatable {
         case "read_page": .read(words.isEmpty ? "Page" : words)
         case "report": .report(words.count > 160 ? "" : words)
         case "write" where !words.isEmpty: .write(words)
+        case "paste": .paste
         case "wait": .wait
         case "sign_in": .signIn
         case "back": .step(.back)
@@ -260,7 +267,7 @@ struct GoalMove: Equatable {
         move.why = line(reply.why,110); move.next = line(reply.next,44); move.memo = line(reply.memo,420)
         move.remember = reply.action == "ask" ? reply.remember ?? "" : ""
         move.enter = reply.enter ?? false
-        if ["type","write","paste_screenshot"].contains(reply.action), let number = reply.item, screen.items.indices.contains(number-1) { move.field = screen.items[number-1] }
+        if ["type","write","paste","paste_screenshot"].contains(reply.action), let number = reply.item, screen.items.indices.contains(number-1) { move.field = screen.items[number-1] }
         return move
     }
 
@@ -313,10 +320,11 @@ extension GlideLive {
     /// Works on a whole request: look, decide, act, see what changed. The model makes every choice.
     /// Code here only carries out its steps, tells it how they went, and guards what can’t be undone.
     func pursue(_ start: Turn, _ brain: any GoalBrain, _ model: ProbeModel, approved: Step?) async throws -> Outcome {
-        var turn = start, allowed = approved, mistakes = 0, typed = "", isSamePage = false, visits = [String:Int](), rethinks = 0, dead = [ScreenItem](), calm = ""
+        var turn = start, allowed = approved, mistakes = 0, typed = "", isSamePage = false, visits = [String:Int](), rethinks = 0, copied: Int? = nil, dead = [ScreenItem](), calm = ""
         let log = RunLog.shared
         ownSteps = true
         canPaste = true
+        missed = 0
         defer { ownSteps = false }
         var strangers: Task<String?,Never>?
         defer { strangers?.cancel() }
@@ -547,6 +555,8 @@ extension GlideLive {
                 try await Task.sleep(for:.milliseconds(500))
                 try await report(move,done,from:screen,typed:words,model,went)
             case .report(let gap):
+                // They asked for something to be done, not for an answer.
+                if gap.isEmpty, !Journey.asks(turn.request), !turn.request.contains("?") { return .finished }
                 guard !turn.notes.isEmpty else {
                     if !gap.isEmpty { return .answered(gap) }
                     went(move,.failed,"no page is kept yet"); continue
@@ -554,6 +564,15 @@ extension GlideLive {
                 guard ApplePlanner.problem == nil else { return .stopped(.help,"Turn on Apple Intelligence so I can compare pages privately on this iPhone.") }
                 let answer = try await explain(turn.request,turn.notes)
                 return .answered(gap.isEmpty ? answer : "\(gap)\n\n\(answer)")
+            case .paste:
+                guard copied == copies else { went(move,.failed,"nothing has been copied yet. Tap the copy button of the text first"); continue }
+                guard let field = move.field else { went(move,.failed,"give the text field’s number as item"); continue }
+                await clear(field,model)
+                let before = try await look(model,[],live:true) ?? screen
+                let done = await pasteCopied(model)
+                if done { typed = "the text that was copied" }
+                try await Task.sleep(for:.milliseconds(400))
+                try await report(move,done,from:before,typed:"",model,went)
             case .siri(let words):
                 guard SiriRequest.isControl(words) else { went(move,.failed,"Siri is only for switches and tools of the iPhone. Do this in its app"); continue }
                 let asked = try await askSiri(SiriRequest.words(words),model)
@@ -616,6 +635,7 @@ extension GlideLive {
                 if case .type(let words) = step {
                     typed = words
                 }
+                let clipboard = copies
                 // Thinking takes a few seconds, so act on a current picture.
                 _ = try? await freshScreen(model)
                 if case .type = step { await clear(move.field,model) }
@@ -628,6 +648,11 @@ extension GlideLive {
                 }
                 switch step { case .scroll: isSamePage = true; case .type: isSamePage = !move.enter; default: break }
                 try await Task.sleep(for:.milliseconds(isSamePage ? 150 : 400))
+                if done, case .tap = step, copies != clipboard {
+                    copied = copies
+                    went(move,.worked,"copied. Use paste to put it in a text field")
+                    continue
+                }
                 var words = ""
                 if case .type(let text) = step, !move.enter { words = text }
                 try await report(move,done,from:screen,typed:words,model,went)
@@ -659,7 +684,8 @@ extension GlideLive {
             try await Task.sleep(for:.milliseconds(700))
         }
         went(move,.unchanged,words.isEmpty ? Self.unchanged : "the text isn’t showing. That may not be a text field")
-        if !words.isEmpty { canPaste = false }
+        // Once can be a tap that missed the field. Twice, the app doesn’t take pasted words.
+        if !words.isEmpty { missed += 1; canPaste = missed < 2 }
     }
 
     /// Puts the cursor in a field and empties it, so typing replaces what it held.

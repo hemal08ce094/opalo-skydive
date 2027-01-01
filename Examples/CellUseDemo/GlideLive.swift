@@ -222,6 +222,7 @@ private final class Events: NSObject, RTCDataChannelDelegate {
     private var touching = false
     /// Off for the rest of a request once an app didn’t take pasted words.
     var canPaste = true
+    var missed = 0
     /// A tap, swipe or key is on its way. Releasing everything now would break it and end the connection.
     private var delivering = false
 
@@ -897,6 +898,15 @@ private final class Events: NSObject, RTCDataChannelDelegate {
         let before = UIPasteboard.general.changeCount
         UIPasteboard.general.setItems([["public.utf8-plain-text":text]],options:[.localOnly:true,.expirationDate:Date().addingTimeInterval(60)])
         guard UIPasteboard.general.changeCount != before else { return false }
+        return await pasteCopied(model)
+    }
+
+    /// Goes up each time anything is copied. Reading it doesn’t read what was copied.
+    var copies: Int { UIPasteboard.general.changeCount }
+
+    /// Puts whatever was copied last into the field with the cursor. Opalo never reads it.
+    func pasteCopied(_ model: ProbeModel) async -> Bool {
+        guard searchable(model), let device else { return false }
         delivering = true
         defer { delivering = false }
         do { try await device.command(.keyTap(.character("v"),modifiers:.command)) } catch { return false }
