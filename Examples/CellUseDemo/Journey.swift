@@ -13,7 +13,9 @@ struct Journey: Equatable, Sendable {
     /// currency sign, and runs small raised cents into the price.
     struct Seen: Equatable, Sendable {
         var name = "", price = "", rating = "", about = ""
-        var isComplete: Bool { !name.isEmpty && !price.isEmpty && !rating.isEmpty }
+        /// Several things to choose from, such as search results. Their prices belong to different things.
+        var isList = false
+        var isComplete: Bool { !isList && !name.isEmpty && !price.isEmpty && !rating.isEmpty }
 
         init?(_ reply: String) {
             guard let open = reply.firstIndex(of:"{"), let close = reply.lastIndex(of:"}"), open < close,
@@ -22,7 +24,7 @@ struct Journey: Equatable, Sendable {
                 let value = (found[key] as? String) ?? (found[key] as? NSNumber)?.stringValue ?? ""
                 return value.trimmingCharacters(in:.whitespacesAndNewlines)
             }
-            name = words("name"); price = words("price"); rating = words("rating"); about = words("about")
+            name = words("name"); price = words("price"); rating = words("rating"); about = words("about"); isList = words("kind").plain == "list"
         }
 
         init(name: String, price: String, rating: String) { (self.name,self.price,self.rating) = (name,price,rating) }

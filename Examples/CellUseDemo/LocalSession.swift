@@ -48,6 +48,11 @@ extension GlideLive {
             hear(phrase)
             try? await Task.sleep(for:.milliseconds(300))
             while working, !Task.isCancelled, Date().timeIntervalSince(start) < 420 { try? await Task.sleep(for:.milliseconds(100)) }
+            // The limit has to end the work too, or it goes on alone on the phone.
+            if working, !Task.isCancelled {
+                SessionTrace.add("goal stopped: the test reached its time limit")
+                return stop("The test reached its time limit.")
+            }
             // Screens and answers are only saved when a test asks for them.
             let isPrivate = !UserDefaults.standard.bool(forKey:"testShots")
             let said = note.map { "\($0.kind.rawValue): \(isPrivate && $0.kind != .help ? "(private)" : ScreenPrivacy.hide($0.text))" } ?? "none"
