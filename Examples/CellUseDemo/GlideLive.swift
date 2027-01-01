@@ -220,6 +220,8 @@ private final class Events: NSObject, RTCDataChannelDelegate {
     private var contactStart = 0.0
     private var lastMovement = 0.0
     private var touching = false
+    /// A tap, swipe or key is on its way. Releasing everything now would break it and end the connection.
+    private var delivering = false
 
     private func cancelContact() {
         contactTimeout?.cancel()
@@ -854,6 +856,8 @@ private final class Events: NSObject, RTCDataChannelDelegate {
     /// Types into Search, which must already be open.
     func typeInSearch(_ text: String, _ model: ProbeModel) async -> Bool {
         guard PhoneAction.typeText(text).inputValidationError == nil else { return false }
+        delivering = true
+        defer { delivering = false }
         do {
             for character in text {
                 try Task.checkCancellation()
@@ -929,7 +933,7 @@ private final class Events: NSObject, RTCDataChannelDelegate {
             // keys that aren’t held counts as input and touches nothing.
             while !Task.isCancelled {
                 do { try await Task.sleep(for:.seconds(8),clock:.continuous) } catch { return }
-                guard let self, self.connected, !self.paused, self.searchable(model), Date().timeIntervalSince(self.lastAction) > 5 else { continue }
+                guard let self, self.connected, !self.paused, self.searchable(model), !self.touching, !self.delivering, Date().timeIntervalSince(self.lastAction) > 5 else { continue }
                 try? await self.device?.command(.releaseAllInput)
             }
         }
@@ -1364,6 +1368,8 @@ private final class Events: NSObject, RTCDataChannelDelegate {
                     let pace = navigated ? 1.0 : 0.65
                     // A tap needs a current picture. Typing and swipes take longer, and stopping a swipe halfway turns it into a tap.
                     let oldest = switch action { case .typeText, .swipe: 5.0; default: 1.5 }
+                    delivering = true
+                    defer { delivering = false }
                     try await PhoneInputDelivery.deliver(action,settleVertical:kind != "computer.hotkey",contextIsValid:{
                         self.transition == current && self.streaming && self.leftApp && model.backgrounded && model.inputReady &&
                         model.session?.id == device.id && Date().timeIntervalSince(self.frameTime) < oldest &&

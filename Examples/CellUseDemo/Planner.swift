@@ -142,6 +142,17 @@ enum ScreenPrivacy {
     static func hide(_ text: String) -> String {
         patterns.reduce(text) { $0.replacingOccurrences(of:$1.0,with:$1.1,options:[.regularExpression,.caseInsensitive]) }
     }
+
+    /// Numbers the owner said, such as the 1000 in a product’s name, are already known to the model.
+    static func hide(_ text: String, said: String) -> String {
+        let known = Set(said.split(whereSeparator:{ !("0"..."9").contains($0) }).map(String.init).filter { $0.count > 3 })
+        guard !known.isEmpty else { return hide(text) }
+        // Letters stand in for the known digits while the rest is hidden.
+        func swap(_ digits: String) -> String { String(String.UnicodeScalarView(digits.unicodeScalars.map { Unicode.Scalar($0.value-48+0xE000)! })) }
+        var kept = text
+        for number in known { kept = kept.replacingOccurrences(of:"(?<![0-9])\(number)(?![0-9])",with:swap(number),options:.regularExpression) }
+        return String(String.UnicodeScalarView(hide(kept).unicodeScalars.map { (0xE000...0xE009).contains($0.value) ? Unicode.Scalar($0.value-0xE000+48)! : $0 }))
+    }
 }
 
 /// Clear commands don't need a model. They are instant and save the limited

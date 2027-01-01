@@ -100,14 +100,17 @@ struct Journey: Equatable, Sendable {
             """)
             let fact = try await session.respond(to:"Question: \(question)\n\nScreen text from \(note.title):\n\(note.text.prefix(5000))",
                 generating:Facts.self,options:GenerationOptions(samplingMode:.greedy,maximumResponseTokens:300)).content
-            facts.append("\(note.title): \(fact.summary)" + (fact.price.isEmpty ? "" : " Total price \(fact.price).") + (fact.rating.isEmpty ? "" : " Rating \(fact.rating)."))
-            var item = Finding(title:note.title,about:fact.summary)
+            // A page kept without a name of its own gets one from what’s on it.
+            var title = note.title.plain == "page" && !fact.name.isEmpty ? fact.name : note.title
+            if found.contains(where:{ $0.title == title }) { title += " (\(found.count+1))" }
+            facts.append("\(title): \(fact.summary)" + (fact.price.isEmpty ? "" : " Total price \(fact.price).") + (fact.rating.isEmpty ? "" : " Rating \(fact.rating)."))
+            var item = Finding(title:title,about:isCopied(fact.summary,from:note.text) ? fact.summary : "")
             // A number the model gives must really be in the text.
             if let value = number(fact.price), note.text.filter({ $0 != "," }).contains(plainNumber(fact.price)) {
                 item.price = fact.price
-                prices.append((note.title,value,fact.price.filter { $0.isLetter || "$€£₹".contains($0) }))
+                prices.append((title,value,fact.price.filter { $0.isLetter || "$€£₹".contains($0) }))
             }
-            if let value = number(fact.rating), value <= 10, note.text.contains(plainNumber(fact.rating)) { item.rating = fact.rating; ratings.append((note.title,value)) }
+            if let value = number(fact.rating), value <= 10, note.text.contains(plainNumber(fact.rating)) { item.rating = fact.rating; ratings.append((title,value)) }
             found.append(item)
         }
         var checked = [String]()
@@ -123,7 +126,7 @@ struct Journey: Equatable, Sendable {
         }
         // With a price missing, or in another currency, a small model still names a winner. Say what is known instead.
         if notes.count > 1, !prices.isEmpty, checked.isEmpty {
-            let missing = notes.map(\.title).filter { title in !prices.contains { $0.0 == title } }
+            let missing = found.map(\.title).filter { title in !prices.contains { $0.0 == title } }
             let known = prices.map { "\($0.0): \($0.2.isEmpty ? "" : $0.2+" ")\($0.1.formatted(.number.precision(.fractionLength(0...2))))" }.joined(separator:", ")
             return (missing.isEmpty ? "The prices are in different currencies, so I can’t say which is cheaper. \(known)."
                 : "I couldn’t find a price in \(missing.formatted(.list(type:.and))), so I can’t say which is cheaper. \(known).",found)
@@ -152,6 +155,12 @@ struct Journey: Equatable, Sendable {
         return TypedText.plain(text)
     }
 
+    /// Every number in these words must really be on the page.
+    private static func isCopied(_ words: String, from page: String) -> Bool {
+        let page = page.filter { $0 != "," }
+        return words.filter { $0 != "," }.matches(of:/[0-9]+(?:\.[0-9]+)?/).allSatisfy { page.contains($0.output) }
+    }
+
     private static func plainNumber(_ text: String) -> String {
         let kept = text.filter { $0.isNumber || $0 == "." }
         return kept.trimmingCharacters(in:CharacterSet(charactersIn:"."))
@@ -160,6 +169,7 @@ struct Journey: Equatable, Sendable {
 }
 
 @Generable private struct Facts {
+    @Guide(description:"The name of the thing this page is about, at most 5 words") var name: String
     @Guide(description:"The final total price with its currency, like AED 1,200. Empty if none") var price: String
     @Guide(description:"The star rating, like 4.7. Empty if none") var rating: String
     @Guide(description:"Who it is from and the other useful facts, such as time needed, dates, terms and warranty, in under 40 words") var summary: String

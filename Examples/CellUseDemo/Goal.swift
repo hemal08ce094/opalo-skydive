@@ -128,9 +128,9 @@ struct GoalMove: Equatable {
     volume_up, volume_down: one press each. lock: locks the iPhone, only as the last step and only if the owner asked
     siri with text: a short command for one iPhone switch or tool the owner asked for, such as turn on the flashlight, set brightness to 40 percent, turn on low power mode, set a timer for 5 minutes. Never for messages or calls
     wait: until the page stops changing, for example while an answer is being written
-    read_page with text: a title of at most 5 words. Scrolls the open page to its end and keeps all of it, with its private details, for later
+    read_page with text: the name of the thing or person the page is about, at most 5 words. Scrolls the open page to its end and keeps all of it, with its private details, for later
     write with item and text: item is the text field’s number, text is what to write. Composes it from the pages kept and types it there, also in one step
-    report with text: what couldn’t be found, or empty. Answers the owner from the pages kept. Use it to compare, summarise or find something out
+    report with text: only what couldn’t be found, in one short sentence, or empty. Never the answer or the comparison itself. Answers the owner from the pages kept. Use it to compare, summarise or find something out
     answer with text, when the answer is short and on the screen
     ask with text: a short question about a fact or choice that only the owner knows. Never ask them to tap, open, scroll, type, check or find something: that is your job. Add "remember": their exact words the question is about, or empty
     sign_in: when the screen wants a password, PIN, code or Face ID. The owner does it. Never type or tap these yourself
@@ -202,14 +202,17 @@ struct GoalMove: Equatable {
     private struct Reply: Decodable { let action: String; let text, effect, why, next, memo, remember: String?; let enter: Bool?; let item: Int? }
 
     static func parse(_ text: String, on screen: ScreenView) throws -> GoalMove {
+        // Some models write the whole answer here and run out of room. Opalo answers from the pages it kept, so only the choice counts.
+        let isReport = text.range(of:"\"action\"\\s*:\\s*\"report\"",options:.regularExpression) != nil
         guard let open = text.firstIndex(of:"{"), let close = text.lastIndex(of:"}"), open < close,
               let reply = try? JSONDecoder().decode(Reply.self,from:Data(text[open...close].utf8)) else {
+            if isReport { return GoalMove(action:.report(""),effect:"") }
             throw PlannerError.network("The model’s reply couldn’t be understood.")
         }
         let words = reply.text?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
         let action: Action = switch reply.action {
         case "read_page": .read(words.isEmpty ? "Page" : words)
-        case "report": .report(words)
+        case "report": .report(words.count > 160 ? "" : words)
         case "write" where !words.isEmpty: .write(words)
         case "wait": .wait
         case "sign_in": .signIn
@@ -344,13 +347,13 @@ extension GlideLive {
             let state = """
             The owner said: \(turn.request)
 
-            Your memo: \(turn.memo.isEmpty ? "empty" : ScreenPrivacy.hide(turn.memo))
+            Your memo: \(turn.memo.isEmpty ? "empty" : ScreenPrivacy.hide(turn.memo,said:turn.request))
             Your last steps, and how each went:
-            \(turn.taken.isEmpty ? "none yet" : ScreenPrivacy.hide(turn.taken.suffix(12).map { "- " + $0 }.joined(separator:"\n")))
+            \(turn.taken.isEmpty ? "none yet" : ScreenPrivacy.hide(turn.taken.suffix(12).map { "- " + $0 }.joined(separator:"\n"),said:turn.request))
             Pages kept: \(turn.notes.isEmpty ? "none" : turn.notes.map { "“\($0.title)”, complete from its first to its last line (\($0.text.split(separator:"\n").count) lines)" }.joined(separator:"; "))
             App opened last: \(front?.name ?? "none")\(isCalm ? "\nNot available now: wait. Nothing on this page is changing, so what was being written is finished, even if a heading says Writing. Go on to the next part" : "")
             Screen:
-            \(screen.map(tried:useless))
+            \(screen.map(tried:useless,said:turn.request))
             """
             var move: GoalMove
             if let step = allowed {
@@ -750,10 +753,10 @@ extension ScreenView {
     var placedMap: String { map(tried:[]) }
 
     /// `tried` marks buttons that did nothing when tapped, so they aren’t tried again.
-    func map(tried: Set<Int>) -> String {
+    func map(tried: Set<Int>, said: String = "") -> String {
         var rows = [(y: CGFloat, height: CGFloat, text: String)]()
         for (index,item) in items.prefix(110).enumerated() {
-            let entry = "[\(index+1)] \(ScreenPrivacy.hide(item.text))" + (tried.contains(index) ? " (already tapped, does nothing)" : "")
+            let entry = "[\(index+1)] \(ScreenPrivacy.hide(item.text,said:said))" + (tried.contains(index) ? " (already tapped, does nothing)" : "")
             if let last = rows.last, abs(last.y-item.frame.midY) < max(last.height,item.frame.height)*0.5 {
                 rows[rows.count-1].text += "  " + entry
             } else { rows.append((item.frame.midY,item.frame.height,entry)) }

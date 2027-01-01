@@ -68,6 +68,9 @@ precondition(GoalMove(action:.step(.hold("Send",.zero)),effect:"none").soundsSer
 for (text,secret) in [("AED 4,250.00","4,250"),("AE07 0331 2345 6789 0123 456","0331"),("Card •••• 1234","1234"),("me@example.com","example")] {
     precondition(!ScreenPrivacy.hide(text).contains(secret),text)
 }
+let asked = "Compare the Sony WH-1000XM5 on Amazon"
+precondition(ScreenPrivacy.hide("Sony WH-1000XM5 for AED 1,299 on card 4111 1111 1111 1111",said:asked) == "Sony WH-1000XM5 for (amount) on card (number)")
+precondition(ScreenPrivacy.hide("call 0501000123",said:asked) == "call (number)" && ScreenPrivacy.hide("WH-1000XM5",said:"hello") == ScreenPrivacy.hide("WH-1000XM5"))
 print("Safety rules passed")
 SWIFT
 grep -h -A8 "var plain: String" $D/*.swift | head -1 >/dev/null
