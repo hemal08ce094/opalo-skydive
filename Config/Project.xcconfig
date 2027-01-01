@@ -5,4 +5,6 @@ PROBE_TEAM =
 // in Local.xcconfig. Turning it on without approval stops the app from signing.
 APPLE_CLOUD = NO
 HOST_ENTITLEMENTS = Templates/EmbeddedTunnel/Host.entitlements
+// Anonymous usage statistics go to PostHog only when Local.xcconfig has a project key.
+STATS_KEY =
 #include? "Local.xcconfig"

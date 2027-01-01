@@ -23,6 +23,10 @@ for (said,name) in [("mashrek","Mashreq"),("mash wreck","Mashreq"),("karim","Car
 for said in ["netflix","tiktok","facebook","booking","duolingo","pinterest","xy","zara","hbo max","calculator","binance"] {
     if guess(said) != .none { wrong.append("\(said) → \(guess(said)), expected none") }
 }
+// The first word of a longer name is enough when only one app starts with it.
+let banks = ["Wio Personal","Google Maps","Google Drive","Notes"].map { InstalledApp(name:$0,bundle:$0) }
+if InstalledApps.match("Wio",in:banks)?.name != "Wio Personal" || InstalledApps.match("Wio bank app",in:banks) != nil && InstalledApps.match("Wio bank app",in:banks)?.name != "Wio Personal" { wrong.append("Wio") }
+if InstalledApps.match("Google",in:banks) != nil { wrong.append("Google is two apps") }
 // Safari missing must never become WhatsApp.
 if InstalledApps.guess("safari",in:apps.filter { $0.name != "Safari" }) != .none { wrong.append("safari matched another app") }
 if InstalledApps.guess("",in:apps) != .none || InstalledApps.guess("notes",in:[]) != .none { wrong.append("empty") }

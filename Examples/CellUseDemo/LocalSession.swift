@@ -48,6 +48,11 @@ extension GlideLive {
             hear(phrase)
             try? await Task.sleep(for:.milliseconds(300))
             while working, !Task.isCancelled, Date().timeIntervalSince(start) < 420 { try? await Task.sleep(for:.milliseconds(100)) }
+            // The limit has to end the work too, or it goes on alone on the phone.
+            if working, !Task.isCancelled {
+                SessionTrace.add("goal stopped: the test reached its time limit")
+                return stop("The test reached its time limit.")
+            }
             // Screens and answers are only saved when a test asks for them.
             let isPrivate = !UserDefaults.standard.bool(forKey:"testShots")
             let said = note.map { "\($0.kind.rawValue): \(isPrivate && $0.kind != .help ? "(private)" : ScreenPrivacy.hide($0.text))" } ?? "none"
@@ -83,7 +88,7 @@ extension GlideLive {
             do {
                 switch try await pursue(start,brain,model,approved:first) {
                 case .finished: RunLog.shared.end(.done); tell(nil,"")
-                case .answered(let text): RunLog.shared.end(.done,text); tell(.reply,text)
+                case .answered(let text): RunLog.shared.end(.done,text); tell(.reply,text); await showComparison(model)
                 case .stopped(let kind,let text): SessionTrace.add("goal stopped: \(text)"); RunLog.shared.end(.needsYou,text); tell(kind,text)
                 }
             } catch is CancellationError { SessionTrace.add("interrupted"); RunLog.shared.end(.stopped,"Stopped before it finished.")
@@ -98,7 +103,7 @@ extension GlideLive {
             do {
                 if siriOpen { try await dismissSiri(model) }
                 switch try await travel(start.request,model) {
-                case .answered(let text): return tell(.reply,text)
+                case .answered(let text): tell(.reply,text); return await showComparison(model)
                 case .stopped(let kind,let text): SessionTrace.add("journey stopped: \(text)"); return tell(kind,text)
                 case .finished, nil: break
                 }
@@ -141,6 +146,7 @@ extension GlideLive {
     /// Opening an app or a link needs no model.
     private static func isInstant(_ request: String, _ apps: [InstalledApp]) -> Bool {
         guard Steps.split(request).count == 1 else { return false }
+        if PhoneControl.named(request) != nil { return true }
         if let link = Links.find(request,in:apps) { return !link.more }
         if let (_,rest) = InstalledApps.request(request,in:apps) { return rest == nil }
         return PlainCommands.isHome(request)
@@ -151,6 +157,11 @@ extension GlideLive {
         turn.later = later
         var fresh: ScreenView?, still = 0
         if siriOpen { try await dismissSiri(model) }
+        if approved == nil, turn.taken.isEmpty, let control = PhoneControl.named(turn.request) { return try await use(control,turn,model) }
+        // Without a model that can find its way through a chat, a screenshot can’t be sent safely.
+        if approved == nil, turn.taken.isEmpty, engine == .onDevice, ScreenPicture.shared.latest != nil, ["share ","send "].contains(where:{ turn.request.plain.hasPrefix($0) }) {
+            return .stopped(.help,"\(ScreenPicture.shared.message) Sending it to someone needs ChatGPT or another model. Choose one in Opalo’s settings.")
+        }
         // A link goes straight to a search, route or page. If it’s refused, use the screen.
         if approved == nil, turn.taken.isEmpty, let shortcut = Links.find(turn.request,in:InstalledApps.current()) {
             let shown = await launch(shortcut.app,model,link:shortcut.link)
@@ -257,6 +268,7 @@ extension GlideLive {
             default:
                 lastTap = nil
                 if case .tap(let label,_) = step { lastTap = label }
+                if case .tap(_,let point) = step { await uncover(point,model) }
                 guard await perform(step,on:screen,model) else { SessionTrace.add("failed: \(name)"); RunLog.shared.mark(.failed,"The phone didn’t accept it"); return .stopped(.help,"I couldn’t do that here.") }
             }
             // Never assume a step worked. Compare the screen before and after it.
@@ -300,10 +312,34 @@ extension GlideLive {
         return .stopped(.help,"I need more steps for this. Say “keep going” to continue.")
     }
 
+    /// A control of the iPhone itself, asked for on its own.
+    private func use(_ control: PhoneControl, _ turn: Turn, _ model: ProbeModel) async throws -> Outcome {
+        if !model.backgrounded {
+            // Opalo’s own page is never what someone wants a picture of.
+            if control == .screenshot { leaveUnfinished(turn); return .stopped(.help,"Which page should I take a screenshot of?") }
+            guard await send(["type":"computer.press","key":"home"],model) else { return .stopped(.help,"I couldn’t leave Opalo.") }
+        }
+        RunLog.shared.step(control.doing,why:"You asked: \(turn.request)")
+        // Just after leaving Opalo, the first picture can take longer than one look waits.
+        var seen = try await look(model,[])
+        for _ in 0..<2 where seen == nil { seen = try await look(model,[]) }
+        guard let screen = seen, await perform(.control(control),on:screen,model) else {
+            RunLog.shared.mark(.failed,"The phone didn’t accept it")
+            return .stopped(.help,"I couldn’t do that. Ask me again.")
+        }
+        guard control == .screenshot else { return .finished }
+        return ScreenPicture.shared.latest == nil ? .stopped(.help,ScreenPicture.shared.message) : .answered(ScreenPicture.shared.message)
+    }
+
     /// Looks for something named, scrolling down to the end and then back up.
     private func locate(_ target: Flow.Target, from start: ScreenView, _ model: ProbeModel, _ avoid: Set<String>) async throws -> (ScreenItem,ScreenView)? {
         var screen = start
         if let item = Flow.find(target,on:screen) { return (item,screen) }
+        // It may be under Opalo’s own window.
+        if floating.isShowing, !start.covered.isNull, let whole = try await wholeLook(model) {
+            let seen = whole.filtered { !avoid.contains($0.text.plain) }
+            if let item = Flow.find(target,on:seen) { return (item,seen) }
+        }
         // Results can take a moment to load.
         for _ in 0..<3 {
             try await Task.sleep(for:.milliseconds(800))
@@ -328,7 +364,7 @@ extension GlideLive {
 
     private static func checkable(_ step: Step) -> Bool {
         switch step {
-        case .tap, .scroll, .swipe, .type: true
+        case .tap, .hold, .scroll, .swipe, .type: true
         // Going Home or back can land on a screen that already looked the same.
         default: false
         }
@@ -357,9 +393,16 @@ extension GlideLive {
 
     /// Reads the screen without Opalo’s own icon, window or messages, which
     /// would bring Opalo to the front if tapped.
-    func look(_ model: ProbeModel, _ avoid: Set<String>) async throws -> ScreenView? {
+    /// `live` takes the next picture as it is. Banners and videos that keep moving would otherwise hold it up.
+    func look(_ model: ProbeModel, _ avoid: Set<String>, live: Bool = false) async throws -> ScreenView? {
         let began = Date()
-        guard let image = try await freshScreen(model) else { SessionTrace.add("   no fresh picture after \(String(format:"%.1f",Date().timeIntervalSince(began))) s"); return nil }
+        var next: CGImage?
+        for _ in 0..<20 where live && next == nil {
+            next = recentScreen(model,after:max(lastAction,shareAfter))
+            if next == nil { try await Task.sleep(for:.milliseconds(60)) }
+        }
+        if next == nil { next = try await freshScreen(model) }
+        guard let image = next else { SessionTrace.add("   no fresh picture after \(String(format:"%.1f",Date().timeIntervalSince(began))) s"); return nil }
         let seen = Date()
         defer {
             let wait = seen.timeIntervalSince(began), read = Date().timeIntervalSince(seen)
@@ -393,6 +436,12 @@ extension GlideLive {
         case .home: return await send(["type":"computer.press","key":"home"],model)
         case .type(let text): return await type(text,model)
         case .openApp(let name): return await open(name,model)
+        case .hold(_,let point):
+            let place = cursor.pixel(point.x,point.y)
+            guard await send(["type":"computer.hold","button":"left","from":place],model) else { return false }
+            try? await Task.sleep(for:.milliseconds(700))
+            return await send(["type":"computer.release"],model)
+        case .control(let control): return await send(["type":"computer.text","text":control.token],model)
         case .answer, .ask, .done: return true
         }
     }
@@ -403,12 +452,15 @@ extension GlideLive {
         // A swipe that starts on Opalo’s own window moves the window, or opens Opalo.
         let isLow = !covered.isNull && covered.midY > 0.5
         let top = covered.isNull || isLow ? 0.2 : max(0.2,covered.maxY+0.05), bottom = isLow ? min(0.78,covered.minY-0.05) : 0.78
+        // While working through a request, each look checks for itself whether the page moved.
+        if ownSteps, await quickDrag(CGPoint(x:x,y:down ? top+0.08 : bottom),CGPoint(x:x,y:down ? bottom : top),rest:0.12,model) { return true }
         return await send(["type":"computer.drag","button":"left","from":point(down ? top+0.08 : bottom),"to":point(down ? bottom : top)],model)
     }
 
     func type(_ text: String, _ model: ProbeModel) async -> Bool {
-        let plain = text.replacingOccurrences(of:"’",with:"'").folding(options:.diacriticInsensitive,locale:nil)
-        guard !plain.isEmpty, plain.utf8.allSatisfy({ (32...126).contains($0) }) else { return false }
+        let plain = TypedText.plain(text)
+        guard !plain.isEmpty, TypedText.keepsLetters(text) else { return false }
+        if plain.count > 32, canPaste, await paste(plain,model) { return true }
         var rest = Substring(plain)
         while !rest.isEmpty {
             // Sent key by key, so a pause in the picture can’t cut the words short.
@@ -432,7 +484,7 @@ extension GlideLive {
         return false
     }
 
-    private func dismissSiri(_ model: ProbeModel) async throws {
+    func dismissSiri(_ model: ProbeModel) async throws {
         siriOpen = false
         for attempt in 0..<3 {
             let time = Date()
@@ -464,7 +516,7 @@ extension GlideLive {
 
     /// Hands the request to Siri through the Search field. Returns nil if that
     /// isn’t possible here, so the usual steps can try instead.
-    private func askSiri(_ words: String, _ model: ProbeModel) async throws -> Outcome? {
+    func askSiri(_ words: String, _ model: ProbeModel) async throws -> Outcome? {
         let text = words.replacingOccurrences(of:"’",with:"'").folding(options:.diacriticInsensitive,locale:nil)
         tell(.progress,"Asking Siri…")
         let covered = model.backgrounded ? (try await look(model,[]))?.covered ?? .null : .null

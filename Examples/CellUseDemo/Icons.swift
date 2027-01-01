@@ -1,7 +1,9 @@
 // Copyright © 2026 Hemal Modi. All rights reserved.
 
+import Accelerate
 import CoreGraphics
 import Foundation
+import Synchronization
 
 /// Finds buttons that have no words, such as a send arrow or a menu, by their shape.
 /// It runs on the iPhone and knows nothing about particular apps.
@@ -112,19 +114,39 @@ enum Icons {
     /// Icons that move or fade a little still match.
     static func name(for print: String, in names: [String:String]) -> String? {
         if let name = names[print] { return name }
-        let best = names.map { (distance(print,$0.key),$0.value) }.min { $0.0 < $1.0 }
-        return best.flatMap { $0.0 < 0.14 ? $0.1 : nil }
+        guard let wanted = shape(print) else { return nil }
+        var best: (near: Float, name: String)?
+        for (other,name) in names {
+            guard let known = shape(other) else { continue }
+            let near = alike(wanted,known)
+            if near > best?.near ?? 0.86 { best = (near,name) }
+        }
+        return best?.name
     }
 
     /// 0 for the same drawing, whatever its brightness. Unrelated drawings are near 1.
     static func distance(_ one: String, _ two: String) -> Double {
-        let a = one.compactMap(\.hexDigitValue).map(Double.init), b = two.compactMap(\.hexDigitValue).map(Double.init)
-        guard a.count == b.count, !a.isEmpty else { return 1 }
-        let count = Double(a.count), middleA = a.reduce(0,+)/count, middleB = b.reduce(0,+)/count
-        var both = 0.0, spreadA = 0.0, spreadB = 0.0
-        for (x,y) in zip(a,b) { both += (x-middleA)*(y-middleB); spreadA += (x-middleA)*(x-middleA); spreadB += (y-middleB)*(y-middleB) }
-        guard spreadA > 0, spreadB > 0 else { return 1 }
-        return 1-both/(spreadA*spreadB).squareRoot()
+        guard let a = shape(one), let b = shape(two) else { return 1 }
+        return Double(1-alike(a,b))
+    }
+
+    private static func alike(_ a: [Float], _ b: [Float]) -> Float {
+        a.count == b.count ? vDSP.dot(a,b) : 0
+    }
+
+    /// Fingerprints without their brightness, kept because every icon is compared with all known ones.
+    private static let shapes = Mutex([String:[Float]]())
+    private static func shape(_ print: String) -> [Float]? {
+        if let known = shapes.withLock({ $0[print] }) { return known.isEmpty ? nil : known }
+        var tones = print.utf8.compactMap { Character(UnicodeScalar($0)).hexDigitValue }.map(Float.init)
+        if !tones.isEmpty {
+            tones = vDSP.add(-vDSP.mean(tones),tones)
+            let length = vDSP.sumOfSquares(tones).squareRoot()
+            tones = length > 0 ? vDSP.divide(tones,length) : []
+        }
+        let made = tones
+        shapes.withLock { if $0.count > 2000 { $0 = [:] }; $0[print] = made }
+        return tones.isEmpty ? nil : tones
     }
 
     static func crop(_ image: CGImage, _ box: CGRect) -> CGImage? {

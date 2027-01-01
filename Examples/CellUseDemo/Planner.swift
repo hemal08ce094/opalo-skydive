@@ -16,6 +16,9 @@ enum Step: Equatable, Sendable {
     case openApp(String)
     case swipe(forward: Bool)
     case back
+    /// Touch and hold, which opens a menu.
+    case hold(String, CGPoint)
+    case control(PhoneControl)
     case answer(String)
     case ask(String)
     case done
@@ -139,6 +142,17 @@ enum ScreenPrivacy {
     static func hide(_ text: String) -> String {
         patterns.reduce(text) { $0.replacingOccurrences(of:$1.0,with:$1.1,options:[.regularExpression,.caseInsensitive]) }
     }
+
+    /// Numbers the owner said, such as the 1000 in a product’s name, are already known to the model.
+    static func hide(_ text: String, said: String) -> String {
+        let known = Set(said.split(whereSeparator:{ !("0"..."9").contains($0) }).map(String.init).filter { $0.count > 3 })
+        guard !known.isEmpty else { return hide(text) }
+        // Letters stand in for the known digits while the rest is hidden.
+        func swap(_ digits: String) -> String { String(String.UnicodeScalarView(digits.unicodeScalars.map { Unicode.Scalar($0.value-48+0xE000)! })) }
+        var kept = text
+        for number in known { kept = kept.replacingOccurrences(of:"(?<![0-9])\(number)(?![0-9])",with:swap(number),options:.regularExpression) }
+        return String(String.UnicodeScalarView(hide(kept).unicodeScalars.map { (0xE000...0xE009).contains($0.value) ? Unicode.Scalar($0.value-0xE000+48)! : $0 }))
+    }
 }
 
 /// Clear commands don't need a model. They are instant and save the limited
@@ -252,7 +266,8 @@ enum StepGuard {
         if case .tap(let label,_) = step {
             let name = label.plain
             if let word = sensitive.first(where:{ name == $0 || name.hasPrefix($0 + " ") }),
-               !said.hasWords(of:word), !said.hasWords(of:name) {
+               // Asking for a message to be sent isn’t a yes to this one. Asking for the button is.
+               !said.hasWords(of:word) && !said.hasWords(of:name) || word == "send" && !["tap","press","click"].contains(String(said.prefix { $0 != " " })) {
                 return .ask("Should I tap “\(label)”?")
             }
         }
@@ -287,6 +302,8 @@ struct Turn: Sendable {
     var later: [String] = []
     /// Pages read so far. They stay on this iPhone.
     var notes: [Journey.Note] = []
+    /// The owner was asked which of several payments or records they meant.
+    var hasChosen = false
 
     func adding(_ words: String) -> Turn { var turn = self; turn.request += ", then " + words; return turn }
 
@@ -447,6 +464,8 @@ extension Step {
         case .scroll(let down): down ? "scrolled down" : "scrolled up"
         case .swipe(let forward): forward ? "swiped to the next page" : "swiped to the previous page"
         case .back: "went back"
+        case .hold(let label,_): "held \(label)"
+        case .control(let control): control.summary
         case .home: "went to the Home Screen"
         case .type(let text): "typed \(text)"
         case .openApp(let name): "opened \(name)"

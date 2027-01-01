@@ -171,6 +171,12 @@ private struct OutcomeMessage: View {
                 Label(title,systemImage:symbol).font(.headline).foregroundStyle(tint)
             }
             if !run.message.isEmpty { ReplyText(text:run.message) }
+            if ComparePage.exists(run.id) {
+                NavigationLink(value:run.id) {
+                    Label("See them side by side",systemImage:"rectangle.split.2x1").font(.body.weight(.semibold)).foregroundStyle(.black)
+                        .padding(.horizontal,18).padding(.vertical,10).frame(minHeight:44).background(ChatInk.lime,in:.rect(cornerRadius:14))
+                }.buttonStyle(.plain)
+            }
         }
     }
 }
@@ -208,26 +214,26 @@ enum ChatSample {
         old.steps = [step("Opening WhatsApp","The PDF is in a chat"),step("Tapping Rahul","This is the chat you named"),step("Saving the PDF","You want it in Files")]
         old.outcome = .done; old.message = "The PDF is in Files, in Downloads."
         old.date = .now.addingTimeInterval(-7200)
-        var run = Run(request:"Ask Claude and ChatGPT for a one week plan to teach times tables, then tell me which is better")
-        run.steps = [step("Opening Claude","Start with the first of the two apps"),
-                     step("Tapping the text box","The question goes here",.unchanged,"Opalo’s window was covering it"),
-                     step("Moving Opalo’s window","It was in the way of the text box"),
-                     step("Typing your question","Both apps get the same words")]
+        var run = Run(request:"Find a top rated biryani place on Google Maps, have ChatGPT write the invitation for Friday, and save it as a draft in Gmail")
+        run.steps = [step("Opening Google Maps","Look for biryani with a high rating"),
+                     step("Reading the restaurant’s page","The invitation needs its rating and address"),
+                     step("Tapping the text box","The question for ChatGPT goes here",.unchanged,"Opalo’s window was covering it"),
+                     step("Moving Opalo’s window","It was in the way of the text box")]
         switch name {
         case "empty": return []
-        case "running": run.steps.append(step("Waiting for Claude’s answer","It’s still being written",.working))
+        case "running": run.steps.append(step("Waiting for ChatGPT’s answer","The invitation is still being written",.working))
         case "needsYou":
             run = Run(request:"Send the school fees receipt to my wife")
             run.steps = [step("Opening your bank","The payment is listed there"),step("Your turn to sign in","Only you can do this",.worked,"You signed in"),
                          step("Opening the receipt","It matches school fees"),step("Tapping Send","This sends the receipt to Priya",.waiting)]
             run.outcome = .needsYou; run.message = "Send the school fees receipt to Priya on WhatsApp?"
         case "failed":
-            run.steps.append(step("Opening ChatGPT","Get the second answer to compare",.failed,"The app didn’t open"))
-            run.outcome = .stopped; run.message = "I got Claude’s plan, but ChatGPT didn’t open. Say “keep going” to try again."
+            run.steps.append(step("Opening Gmail","The invitation goes in a new draft",.failed,"The app didn’t open"))
+            run.outcome = .stopped; run.message = "The invitation is written, but Gmail didn’t open. Say “keep going” to try again."
         default:
-            run.steps.append(step("Reading both answers","Compare them for you"))
+            run.steps.append(step("Pasting the invitation into Gmail","Save it as a draft, don’t send it"))
             run.outcome = .done
-            run.message = "Claude’s plan is better for a 6 year old. It has ten minutes a day and starts with twos, fives and tens. ChatGPT’s plan covers more tables, but the sessions are 30 minutes."
+            run.message = "The invitation is in your Gmail drafts. It’s for Friday, with the restaurant’s address and its 4.4 rating. I haven’t sent it."
         }
         return [old,run]
     }

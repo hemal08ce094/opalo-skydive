@@ -31,6 +31,8 @@ struct Run: Identifiable, Codable, Equatable, Sendable {
     static let shared = RunLog()
     private(set) var runs: [Run] = []
 
+    /// Told how each request ended, without its words.
+    @ObservationIgnored var onEnd: ((Run) -> Void)?
     @ObservationIgnored private let file = URL.applicationSupportDirectory.appending(path:"Runs/runs.json")
 
     init() {
@@ -66,6 +68,7 @@ struct Run: Identifiable, Codable, Equatable, Sendable {
         case "press", "hotkey": "Pressing a button"
         case "home": "Going to the Home Screen"
         case "launch", "shortcut": "Opening an app"
+        case "control": "Using an iPhone control"
         default: nil
         }
         guard let title else { return }
@@ -87,6 +90,7 @@ struct Run: Identifiable, Codable, Equatable, Sendable {
         runs[last].outcome = outcome
         runs[last].message = message
         save()
+        onEnd?(runs[last])
     }
 
     func remove(_ id: UUID) { runs.removeAll { $0.id == id && $0.outcome != .working }; save() }
@@ -101,6 +105,7 @@ struct Run: Identifiable, Codable, Equatable, Sendable {
     }
 
     private func save() {
+        ComparePage.keepOnly(Set(runs.map(\.id)))
         try? FileManager.default.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)
         if let data = try? JSONEncoder().encode(runs) { try? data.write(to:file,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication]) }
     }

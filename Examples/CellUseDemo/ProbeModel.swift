@@ -235,7 +235,7 @@ final class ProbeModel {
     var routeMode: ConnectionRoute.Mode = .localVPN
     var vpnPeer = "10.7.0.1"
     private(set) var routeSnapshot = RouteDiagnostics.Snapshot(mode: .localVPN)
-    private(set) var routeMessage = "Enable LocalDevVPN, then keep Wi-Fi on for discovery."
+    private(set) var routeMessage = "Allow Opalo’s VPN, then keep Wi-Fi on for discovery."
     private(set) var applyingRoute = false
 
     struct TransportEvent: Encodable {
@@ -342,7 +342,7 @@ final class ProbeModel {
                 diagnostics: diagnostics.recorder, pairingPersistence: persistence)
             devices = try await client!.pairedDevices()
             initialized = true
-            message = "Keep LocalDevVPN enabled. Your saved pairing will be verified through the selected route."
+            message = "Keep Opalo’s VPN on. Your saved pairing will be verified through the selected route."
             await refreshRouteDiagnostics()
             startDiscovery()
         } catch {
@@ -353,7 +353,7 @@ final class ProbeModel {
     func applyRoute() async {
         guard !pairing, !connecting, !closing, !hasSession, !applyingRoute else { return }
         guard (try? ConnectionRoute(mode: routeMode, peer: vpnPeer)) != nil else {
-            routeMessage = "Enter the private IPv4 Device IP from LocalDevVPN, optionally ending in /32."
+            routeMessage = "Enter the private IPv4 device address of Opalo’s VPN, optionally ending in /32."
             return
         }
         applyingRoute = true
@@ -384,9 +384,9 @@ final class ProbeModel {
             switch snapshot.path {
             case .direct: routeMessage = "Direct Wi-Fi route selected for comparison."
             case .tunnel: routeMessage = "VPN route detected. Waiting for pair verification…"
-            case .localAddress: routeMessage = "That is an interface address. Use LocalDevVPN’s Device IP, not Tunnel IP."
-            case .otherInterface: routeMessage = "Traffic is not using the VPN. Enable LocalDevVPN and check Device IP."
-            case .unavailable: routeMessage = "Waiting for discovery. Keep Wi-Fi and LocalDevVPN enabled."
+            case .localAddress: routeMessage = "That is an interface address. Use the device address, not the tunnel address."
+            case .otherInterface: routeMessage = "Traffic is not using the VPN. Allow Opalo’s VPN and try again."
+            case .unavailable: routeMessage = "Waiting for discovery. Keep Wi-Fi and Opalo’s VPN on."
             }
         }
     }
@@ -487,6 +487,9 @@ final class ProbeModel {
 
     func pairingMark() async -> Int { await routeDiagnostics?.mark ?? 0 }
     func pairingRefusals(after mark: Int) async -> Int { await routeDiagnostics?.refusals(after:mark) ?? 0 }
+
+    /// The failure as one fixed word, for anonymous statistics.
+    var failureWord: String? { lastFailure.map { "\($0)" } }
 
     /// Problems only the person can solve. Anything else is worth another try.
     var needsPerson: Bool {

@@ -34,5 +34,5 @@ import Foundation
     }
 }
 SWIFT
-swiftc -swift-version 6 Examples/CellUseDemo/{GlideAccount,AutonomousDrive,AccountUsage,BrowserLogin}.swift "$tmp/check.swift" -o "$tmp/check"
+swiftc -swift-version 6 Examples/CellUseDemo/{GlideAccount,AutonomousDrive,PhoneControl,AccountUsage,BrowserLogin}.swift "$tmp/check.swift" -o "$tmp/check"
 "$tmp/check"

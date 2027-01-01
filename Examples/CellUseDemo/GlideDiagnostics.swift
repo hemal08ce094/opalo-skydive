@@ -10,7 +10,7 @@ struct GlideReport: Codable, Sendable {
     }
     enum Kind: String, Codable {
         case launch, shortcut, home, move, click, drag, hold, scroll, hotkey, press, text, release
-        case wait, sleep, inspect, confirm, hangup, feedback, unknown
+        case wait, sleep, inspect, confirm, hangup, feedback, control, unknown
         init(command: String?) {
             guard let command, command.hasPrefix("computer.") else { self = .unknown; return }
             self = Kind(rawValue:String(command.dropFirst(9))) ?? .unknown
@@ -160,6 +160,8 @@ struct GlideReport: Codable, Sendable {
             }
         }
     }
+    /// Told when a session ends.
+    var onFinish: ((GlideReport) -> Void)?
     private var report = GlideReport()
     private var origin = 0.0, lastWrite = 0.0
     private var sharingSince: Int?
@@ -345,6 +347,7 @@ struct GlideReport: Codable, Sendable {
         if let start = sharingSince { report.sharingMs += report.durationMs-start }
         sharingSince = nil
         persistSync(report)
+        onFinish?(report)
     }
     private func save() {
         lastWrite = ProcessInfo.processInfo.systemUptime

@@ -64,6 +64,8 @@ private final class Events: NSObject, RTCDataChannelDelegate {
     @ObservationIgnored private var errand: Task<Void,Never>?
     @ObservationIgnored private var proposal: (step: Step, turn: Turn)?
     @ObservationIgnored private var unfinished: Turn?
+    /// A finished comparison that hasn’t been shown yet.
+    @ObservationIgnored var comparison: UUID?
     /// The owner’s words that the last question was about, such as “my bank”.
     /// What ChatGPT voice last said it was doing.
     @ObservationIgnored private var spokenWhy = ""
@@ -198,7 +200,7 @@ private final class Events: NSObject, RTCDataChannelDelegate {
     private var failure: GlideReport.End = .connectionFailed
     private var origin = 0.0
     private var frameTime = Date.distantPast
-    private var lastAction = Date.distantPast
+    private(set) var lastAction = Date.distantPast
     private var checking = false
     private var generation = UUID()
     private var device: DeviceSession?
@@ -206,7 +208,7 @@ private final class Events: NSObject, RTCDataChannelDelegate {
     @ObservationIgnored let launcher = PairedLauncher()
     private var failedLaunches = Set<QuickLaunch>()
     private var leftApp = false
-    private var shareAfter = Date.distantFuture
+    private(set) var shareAfter = Date.distantFuture
 
     private(set) var paused = false
     private(set) var failedInputs = 0
@@ -218,6 +220,11 @@ private final class Events: NSObject, RTCDataChannelDelegate {
     private var contactStart = 0.0
     private var lastMovement = 0.0
     private var touching = false
+    /// Off for the rest of a request once an app didn’t take pasted words.
+    var canPaste = true
+    var missed = 0
+    /// A tap, swipe or key is on its way. Releasing everything now would break it and end the connection.
+    private var delivering = false
 
     private func cancelContact() {
         contactTimeout?.cancel()
@@ -480,6 +487,7 @@ private final class Events: NSObject, RTCDataChannelDelegate {
         capture?.stopCapture()
         errand?.cancel(); errand = nil; proposal = nil; unfinished = nil
         voice?.finish(); voice = nil; act = nil
+        ScreenPicture.shared.forget()
         clearNotes()
         let failureIssue: ControlIssue? = switch end {
         case .phoneDisconnected: .disconnected
@@ -542,7 +550,9 @@ private final class Events: NSObject, RTCDataChannelDelegate {
         cursor.screen = ScreenShape.place(originalSize,on:canvas)
         let id = generation
         feedback = NavigationFeedback()
+        diagnostics.onFinish = { [engine] in UsageStats.shared.ended($0,engine) }
         diagnostics.start(at:origin,tappedAt:tappedAt)
+        UsageStats.shared.count("session_started",["engine":.text(engine.rawValue)])
         usageAccount = account
         diagnostics.measureStart(meter)
         failure = .connectionFailed
@@ -804,9 +814,71 @@ private final class Events: NSObject, RTCDataChannelDelegate {
         } catch { return false }
     }
 
+    private func use(_ control: PhoneControl, _ device: DeviceSession, _ model: ProbeModel) async throws {
+        switch control {
+        case .screenshot: try await takePicture(device,model)
+        case .pasteScreenshot:
+            guard ScreenPicture.shared.copy() else { throw GlideError("No screenshot to paste.") }
+            try await device.command(.keyTap(.character("v"),modifiers:.command))
+        case .volumeUp: try await device.command(.buttonTap(.volumeUp))
+        case .volumeDown: try await device.command(.buttonTap(.volumeDown))
+        case .lock: try await device.command(.buttonTap(.lock))
+        case .controlCenter, .notifications:
+            guard let path = control.swipe else { return }
+            try await drag(path.from,path.to,device,model)
+        }
+    }
+
+    private func drag(_ from: CGPoint, _ to: CGPoint, _ device: DeviceSession, _ model: ProbeModel) async throws {
+        try await PhoneInputDelivery.deliver(.swipe(fromX:from.x,fromY:from.y,toX:to.x,toY:to.y,duration:0.3),settleVertical:true,
+            contextIsValid:{ self.searchable(model) },
+            send:{ try await device.command(CellUseRuntime.nativeCommand($0,width:Int(self.originalSize.width),height:Int(self.originalSize.height))) })
+    }
+
+    /// Slides Opalo’s own window aside. Nothing in the app changes, so this doesn’t wait for its page to hold still.
+    func slideWindow(_ from: CGPoint, _ to: CGPoint, _ model: ProbeModel) async -> Bool {
+        // The window glides on after the finger lifts.
+        await quickDrag(from,to,rest:0.4,model)
+    }
+
+    /// A swipe that leaves looking to the caller. The finger stops before it lifts, so a page stays where it’s put.
+    func quickDrag(_ from: CGPoint, _ to: CGPoint, rest: Double, _ model: ProbeModel) async -> Bool {
+        guard searchable(model), !touching, !delivering, let device else { return false }
+        delivering = true
+        defer { delivering = false }
+        do { try await drag(from,to,device,model) } catch { return false }
+        lastAction = Date().addingTimeInterval(rest)
+        return true
+    }
+
+    /// The full-size screen, without Opalo’s own window if that can be moved out of the way.
+    private func takePicture(_ device: DeviceSession, _ model: ProbeModel) async throws {
+        ScreenPicture.shared.forget()
+        guard let first = model.latestFrame?.image else { throw GlideError("No picture.") }
+        var picture = first
+        if floating.isShowing, case let hidden = floating.place(among:try await ScreenView.read(first).items), !hidden.isNull {
+            let size = (first.width,first.height)
+            try await drag(CGPoint(x:hidden.midX,y:hidden.midY),CGPoint(x:hidden.midX,y:hidden.midY > 0.5 ? 0.18 : 0.8),device,model)
+            let moved = Date().addingTimeInterval(0.7)
+            for _ in 0..<12 {
+                try await Task.sleep(for:.milliseconds(250))
+                guard let second = recentScreen(model,after:moved), (second.width,second.height) == size else { continue }
+                let now = floating.place(among:try await ScreenView.read(second).items)
+                guard !now.isNull, !now.intersects(hidden), let clean = CleanScreen.merge(first,hidden:hidden,with:second) else { continue }
+                picture = clean
+                break
+            }
+            SessionTrace.add("screenshot: own window \(picture === first ? "still showing" : "removed")")
+        }
+        await ScreenPicture.shared.keep(picture)
+        SessionTrace.add("screenshot: \(ScreenPicture.shared.result)")
+    }
+
     /// Types into Search, which must already be open.
     func typeInSearch(_ text: String, _ model: ProbeModel) async -> Bool {
         guard PhoneAction.typeText(text).inputValidationError == nil else { return false }
+        delivering = true
+        defer { delivering = false }
         do {
             for character in text {
                 try Task.checkCancellation()
@@ -820,6 +892,29 @@ private final class Events: NSObject, RTCDataChannelDelegate {
             try? await device?.command(.releaseAllInput)
             return false
         }
+    }
+
+    /// Long words go in at once from the clipboard. Key by key, a note of 600 letters takes over half a minute.
+    func paste(_ text: String, _ model: ProbeModel) async -> Bool {
+        guard searchable(model), let device else { return false }
+        let before = UIPasteboard.general.changeCount
+        UIPasteboard.general.setItems([["public.utf8-plain-text":text]],options:[.localOnly:true,.expirationDate:Date().addingTimeInterval(60)])
+        guard UIPasteboard.general.changeCount != before else { return false }
+        return await pasteCopied(model)
+    }
+
+    /// Goes up each time anything is copied. Reading it doesn’t read what was copied.
+    var copies: Int { UIPasteboard.general.changeCount }
+
+    /// Puts whatever was copied last into the field with the cursor. Opalo never reads it.
+    func pasteCopied(_ model: ProbeModel) async -> Bool {
+        guard searchable(model), let device else { return false }
+        delivering = true
+        defer { delivering = false }
+        do { try await device.command(.keyTap(.character("v"),modifiers:.command)) } catch { return false }
+        try? await Task.sleep(for:.milliseconds(250))
+        lastAction = Date()
+        return true
     }
 
     /// Closes Siri’s answer, which stays over other apps and catches swipes.
@@ -859,6 +954,21 @@ private final class Events: NSObject, RTCDataChannelDelegate {
         return true
     }
 
+    /// Selects everything in the field and deletes it in one go.
+    func eraseAll(_ model: ProbeModel) async -> Bool {
+        guard !Task.isCancelled, searchable(model), let device else { return false }
+        delivering = true
+        defer { delivering = false }
+        do {
+            try await device.command(.keyTap(.character("a"),modifiers:.command))
+            try await Task.sleep(for:.milliseconds(120))
+            try await device.command(.keyTap(.delete,modifiers:[]))
+            try await Task.sleep(for:.milliseconds(120))
+        } catch { return false }
+        lastAction = Date()
+        return true
+    }
+
     private func pressReturn(_ model: ProbeModel) async -> Bool {
         guard !Task.isCancelled, searchable(model), let device else { return false }
         do { try await device.command(.keyTap(.return,modifiers:[])) } catch { return false }
@@ -882,7 +992,7 @@ private final class Events: NSObject, RTCDataChannelDelegate {
             // keys that aren’t held counts as input and touches nothing.
             while !Task.isCancelled {
                 do { try await Task.sleep(for:.seconds(8),clock:.continuous) } catch { return }
-                guard let self, self.connected, !self.paused, self.searchable(model), Date().timeIntervalSince(self.lastAction) > 5 else { continue }
+                guard let self, self.connected, !self.paused, self.searchable(model), !self.touching, !self.delivering, Date().timeIntervalSince(self.lastAction) > 5 else { continue }
                 try? await self.device?.command(.releaseAllInput)
             }
         }
@@ -1103,9 +1213,11 @@ private final class Events: NSObject, RTCDataChannelDelegate {
             let kind = body["type"] as? String
             if kind != "computer.ink" { flushReply() }
             let began = ProcessInfo.processInfo.systemUptime
+            let control = PhoneControl.parse(body)
             let launch = QuickLaunch.parse(body)
             let actionKind: GlideReport.Kind
-            if let launch { actionKind = launch == .routine ? .shortcut : .launch }
+            if control != nil { actionKind = .control }
+            else if let launch { actionKind = launch == .routine ? .shortcut : .launch }
             else { actionKind = GlideCursor.requestsHome(body) ? .home : .init(command:kind) }
             if voice == nil { RunLog.shared.spoken(actionKind.rawValue,why:spokenWhy) }
             // Text replies never enter the touch or keyboard decoder.
@@ -1227,6 +1339,21 @@ private final class Events: NSObject, RTCDataChannelDelegate {
                         contactTimeout?.cancel()
                         lastAction = Date()
                     }
+                } else if let control {
+                    issue = checking ? .safetyCheck : .inputUnavailable
+                    guard !checking, !touching, cursor.dragStart == nil, leftApp, let device, model.inputReady,
+                          model.session?.id == device.id, model.latestFrame.map(valid) == true else { throw GlideError("Control unavailable.") }
+                    issue = .deliveryFailed
+                    try await use(control,device,model)
+                    try Task.checkCancellation()
+                    guard transition == current, streaming else { throw GlideError("Screen changed.") }
+                    inputs += 1
+                    lastAction = Date()
+                    if control.swipe != nil || control == .pasteScreenshot {
+                        navigated = true
+                        shareAfter = lastAction.addingTimeInterval(0.35)
+                        frameTime = .distantPast
+                    }
                 } else if let launch {
                     issue = checking ? .safetyCheck : .inputUnavailable
                     guard !checking, !touching, cursor.dragStart == nil, model.inputReady,
@@ -1300,6 +1427,8 @@ private final class Events: NSObject, RTCDataChannelDelegate {
                     let pace = navigated ? 1.0 : 0.65
                     // A tap needs a current picture. Typing and swipes take longer, and stopping a swipe halfway turns it into a tap.
                     let oldest = switch action { case .typeText, .swipe: 5.0; default: 1.5 }
+                    delivering = true
+                    defer { delivering = false }
                     try await PhoneInputDelivery.deliver(action,settleVertical:kind != "computer.hotkey",contextIsValid:{
                         self.transition == current && self.streaming && self.leftApp && model.backgrounded && model.inputReady &&
                         model.session?.id == device.id && Date().timeIntervalSince(self.frameTime) < oldest &&

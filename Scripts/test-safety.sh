@@ -18,8 +18,8 @@ open(t+'/rules.swift','w').write('import Foundation\nimport CoreGraphics\n'+'\n'
  'struct InstalledApp: Equatable, Sendable { let name: String, bundle: String }',
  'struct ScreenItem { let text: String; let frame: CGRect; var center: CGPoint { CGPoint(x:frame.midX,y:frame.midY) } }',
  'struct ScreenView { let items: [ScreenItem] }',
- block(flow,'enum ModelFence'),block(flow,'enum Owner'),block(flow,'enum SignIn'),block(plan,'enum Step:'),block(plan,'enum StepGuard'),block(open(d+'/AutonomousDrive.swift').read(),'enum AutonomousDrive'),block(plan,'enum ScreenPrivacy'),
- 'struct GoalMove { enum Action: Equatable { case step(Step), other }; let action: Action, effect: String; var enter = false\n'+block(goal,'var isSerious')+'\n'+block(goal,'var soundsSerious')+'}']))
+ block(flow,'enum ModelFence'),block(flow,'enum Owner'),block(flow,'enum SignIn'),block(goal,'enum SameRecord'),block(open(d+'/PhoneControl.swift').read(),'enum PhoneControl'),block(plan,'enum Step:'),block(plan,'enum StepGuard'),block(open(d+'/AutonomousDrive.swift').read(),'enum AutonomousDrive'),block(plan,'enum ScreenPrivacy'),
+ 'struct GoalMove { enum Action: Equatable { case step(Step), siri(String), other }; let action: Action, effect: String; var enter = false\n'+block(goal,'var isPhoneControl')+'\n'+block(goal,'var isSerious')+'\n'+block(goal,'var soundsSerious')+'}']))
 P
 cat > "$tmp/main.swift" <<'SWIFT'
 import Foundation
@@ -60,10 +60,36 @@ precondition(move("Continuar","pay").isSerious && move("OK","access").isSerious 
 precondition(!move("Card details").isSerious && !move("Card details").soundsSerious)
 for label in ["Confirm","Pay now","Transfer now","Send icon","Submit","Delete"] { precondition(move(label).soundsSerious,label) }
 
+// iPhone controls never wait for a yes. Holding a button is judged like tapping it.
+precondition(!GoalMove(action:.step(.control(.lock)),effect:"access").isSerious && !GoalMove(action:.siri("turn on the flashlight"),effect:"access").isSerious)
+precondition(GoalMove(action:.step(.hold("Send",.zero)),effect:"none").soundsSerious && GoalMove(action:.step(.hold("Buy",.zero)),effect:"pay").isSerious)
+
 // What reaches the model
 for (text,secret) in [("AED 4,250.00","4,250"),("AE07 0331 2345 6789 0123 456","0331"),("Card •••• 1234","1234"),("me@example.com","example")] {
     precondition(!ScreenPrivacy.hide(text).contains(secret),text)
 }
+let asked = "Compare the Sony WH-1000XM5 on Amazon"
+precondition(ScreenPrivacy.hide("Sony WH-1000XM5 for AED 1,299 on card 4111 1111 1111 1111",said:asked) == "Sony WH-1000XM5 for (amount) on card (number)")
+precondition(ScreenPrivacy.hide("call 0501000123",said:asked) == "call (number)" && ScreenPrivacy.hide("WH-1000XM5",said:"hello") == ScreenPrivacy.hide("WH-1000XM5"))
+// A made-up recipient is never typed
+precondition(ModelFence.invented("sam@example.com",sources:["Leave it as a draft"]) != nil && ModelFence.invented("Call +971 50 100 0123",sources:["hello"]) != nil)
+precondition(ModelFence.invented("Sam@Example.com",sources:["write to sam@example.com"]) == nil && ModelFence.invented("050 100 0123",sources:["Sam","0501000123"]) == nil)
+precondition(ModelFence.misremembered("Rating: 4.2 stars",sources:["4.4 (1,609)"]) == "4.2" && ModelFence.misremembered("Rating: 4.4, 150 words",sources:["4.4 (1,609)"]) == nil)
+precondition(ModelFence.invented("5+ years, 60 engineers, 2013-2026, from 2027-01-04 10:30-11:30",sources:[]) == nil)
+
+// Two payments with the same name are told apart by their amounts, and only the owner can pick one.
+func list(_ rows: [(String,Double)]) -> ScreenView { ScreenView(items:rows.map { ScreenItem(text:$0.0,frame:CGRect(x:0.1,y:$0.1,width:0.5,height:0.02)) }) }
+let bank = list([("Transactions",0.2),("Hill Park School",0.30),("AED 7,480.00",0.31),("City Market",0.40),("AED 62.50",0.41),("Hill Park School",0.50),("AED 100.00",0.51),("Home",0.9)])
+let twins = SameRecord.rows(SameRecord.twins("Hill Park School",bank),bank)
+precondition(SameRecord.isList(bank) && twins.map(\.amount) == [7480,100])
+precondition(twins[0].label == "Hill Park School, AED 7,480.00")
+precondition(SameRecord.said("the 7,480 one",twins)?.item == 1 && SameRecord.said("the 100 dirham one",twins)?.item == 5 && SameRecord.said("the school fees",twins) == nil)
+precondition(SameRecord.rows([3],bank).count == 1 && SameRecord.rows([7,99],bank).isEmpty && SameRecord.rows([1,2],bank).count == 1)
+precondition(SameRecord.amount("1.299,00 €") == 1299 && SameRecord.amount("₹1,299") == 1299 && SameRecord.amount("$20") == 20 && SameRecord.amount("none") == nil)
+
+// Nothing is sent on a general request without one yes.
+for said in ["send the receipt to Priya","tell Sam I'm late"] { if case .ask = StepGuard.review(.tap("Send",.zero),request:said,screen:screen(["Chat"])) {} else { preconditionFailure(said) } }
+precondition(StepGuard.review(.tap("Send",.zero),request:"tap send",screen:screen(["Chat"])) == .tap("Send",.zero))
 print("Safety rules passed")
 SWIFT
 grep -h -A8 "var plain: String" $D/*.swift | head -1 >/dev/null
