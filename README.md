@@ -1,26 +1,48 @@
 <div align="center">
   <h1>Opalo: Skydive</h1>
+  <p><strong>Control your iPhone by voice, across apps. An unofficial mobile Skydive client for iOS.</strong></p>
+  <a href="https://hemal08ce094.github.io/opalo-skydive/"><img src="site/assets/social.png" width="860" alt="Opalo: Skydive, a mobile Skydive client for iPhone. Talk to your iPhone. It taps."></a>
   <br><br>
-  <strong>iOS 27</strong> &nbsp; · &nbsp; Swift 6 &nbsp; · &nbsp; SwiftUI &nbsp; · &nbsp; Metal &nbsp; · &nbsp; WebRTC
-  <br><br>
+  <a href="https://testflight.apple.com/join/hw1AKsqD"><strong>Join the TestFlight beta</strong></a> &nbsp; · &nbsp;
+  <a href="https://hemal08ce094.github.io/opalo-skydive/">Website</a> &nbsp; · &nbsp;
   <a href="#first-session">First session</a> &nbsp; · &nbsp;
   <a href="#build-for-iphone">Build for iPhone</a> &nbsp; · &nbsp;
   <a href="#privacy-and-control">Privacy</a> &nbsp; · &nbsp;
-  <a href="#inside-the-app">Inside the app</a>
+  <a href="#questions">Questions</a>
 </div>
 
 <br>
 
-> **“Open Spotify and go to Your Library.”**<br>
-> **“Keep the music playing and open Calculator.”**
+Opalo is a voice agent for iPhone. Say what you want done, and it opens apps, taps, scrolls and types for you. OpenAI’s Skydive and the open-source Freefall do this on a computer. Opalo does it on the phone. Once it’s installed and paired, you can unplug the Mac.
 
-Opalo lets you talk to your iPhone across apps. It shares the screen and microphone with OpenAI, then translates the assistant’s commands into taps, swipes, typing, and Home presses. Once you’ve installed and paired the app, you can unplug the Mac.
+> **“Open Spotify and go to Your Library.”**<br>
+> **“Keep the music playing and open Calculator.”**<br>
+> **“Ask Claude and ChatGPT for a one week plan to teach times tables, then tell me which is better.”**
 
 > [!NOTE]
-> **Unofficial iOS client · v1.0**<br>
-> This independent project has no affiliation with or endorsement from OpenAI or Apple. It requires a ChatGPT account with Skydive access. The connection is experimental, and service changes can break sign-in or live sessions.
+> **Unofficial iOS client · v1.0 · iOS 27**<br>
+> This independent project has no affiliation with or endorsement from OpenAI, Apple or Freefall. The connection is experimental, and service changes can break sign-in or live sessions.
+
+| A request in progress | Asking before it sends |
+|:--:|:--:|
+| <img src="site/assets/screen-working.webp" width="260" alt="Opalo on iPhone listing each step of a request that uses both Claude and ChatGPT"> | <img src="site/assets/screen-asks.webp" width="260" alt="Opalo on iPhone asking whether to send a receipt on WhatsApp"> |
+
+Both screens show made-up requests.
+
+## Models
+
+Choose one in **Settings → Model**. Your choice decides what leaves the phone.
+
+| Model | What it receives | What you need |
+|---|---|---|
+| ChatGPT voice (default) | Your live screen and microphone | A ChatGPT account with Skydive access |
+| Apple on-device | Nothing leaves the iPhone | Apple Intelligence. Best for short, clear requests |
+| OpenAI, Claude or Gemini | Your request and the text on screen. Screenshots only if you turn them on | Your own API key. The provider may charge you |
+| Other server | The same as above, sent to the address you enter | An HTTPS service with OpenAI-style chat |
 
 ## First session
+
+These steps use ChatGPT voice, the default.
 
 | | On your iPhone |
 |:--:|:--|
@@ -84,7 +106,7 @@ For a fixed alarm routine, create a shortcut called **Skydive Alarms** in Apple 
 ## Privacy and control
 
 > [!IMPORTANT]
-> **Start session** shares your microphone and entire screen, including visible notifications. After the first confirmation, sharing starts with one tap. Returning to the app keeps sharing active until you pause or stop.
+> With ChatGPT voice, **Start session** shares your microphone and entire screen, including visible notifications. After the first confirmation, sharing starts with one tap. Returning to the app keeps sharing active until you pause or stop.
 
 - **Your controls** · Use **Settings → Ask before sharing next time** to restore the confirmation. Sign out in Settings to remove the saved ChatGPT session.
 - **Your data** · The local report records timings, command categories and outcomes. It excludes screenshots, audio, transcripts, typed text and coordinates. Opalo keeps the latest 20 reports on this iPhone, including start dates and build numbers. Use **Settings → Usage & history → Delete history** to clear them.
@@ -97,7 +119,7 @@ On supported iPhones, open **Settings → Action Button → Shortcut → Choose 
 
 ### Reading feedback and reviewing a run
 
-The compact Dynamic Island shows five microphone bars while listening, and switches to a short preview when Opalo replies. The app checks the latest sound levels every 40 ms while backgrounded and skips redundant updates. The flower turns as Opalo performs actions or changes state. iOS controls how often the display refreshes. Press and hold to read the full preview. Opalo asks iOS to expand the Island only for answers, explicit spoken replies, and issues or questions for you—routine UI actions stay quiet. Progress updates stay quiet. iOS controls expansion and may play a sound. If screen updates or touch control stall, press and hold the Island for recovery instructions.
+The compact Dynamic Island shows five microphone bars while listening, and switches to a short preview when Opalo replies. The app checks the latest sound levels every 40 ms while backgrounded and skips redundant updates. The flower turns as Opalo performs actions or changes state. iOS controls how often the display refreshes. Press and hold to read the full preview. Opalo asks iOS to expand the Island only for answers, explicit spoken replies, and issues or questions for you. Routine UI actions stay quiet. Progress updates stay quiet. iOS controls expansion and may play a sound. If screen updates or touch control stall, press and hold the Island for recovery instructions.
 
 Choose **Settings → Hide reply previews** to keep reply text in Opalo. If Live Activities are unavailable, you can still read answers in the app.
 
@@ -143,6 +165,35 @@ done
 The glass test needs a Metal-capable Mac. These checks cover local behavior. Voice recognition, account access and accurate placement on the Home Screen still require a physical-device test.
 
 </details>
+
+## Questions
+
+### Is there a mobile version of Skydive?
+
+OpenAI offers [Skydive](https://openai.com/index/meet-skydive/) in the ChatGPT desktop apps for Mac and Windows. Opalo is a separate, unofficial app that brings the same idea to iPhone.
+
+### Is there a mobile version of Freefall?
+
+[Freefall](https://github.com/walidboulanouar/freefall) is an open-source agent for desktop computers. Opalo is a different project by a different author. If you want to talk to an agent and have it tap through apps on an iPhone, that is what Opalo does.
+
+### How do the three compare?
+
+| | Opalo | OpenAI Skydive | Freefall |
+|---|---|---|---|
+| Controls | iPhone apps | Computer apps | Computer apps |
+| Runs on | iOS 27 | ChatGPT desktop app for Mac and Windows | Mac, with Windows and Linux in preview |
+| Models | ChatGPT voice, Apple on-device, OpenAI, Claude, Gemini or your own server | OpenAI’s | OpenAI, Claude, Gemini, OpenRouter or a local model |
+| Source code | Published to read, see [License](#license) | Closed | Open, MIT |
+
+Checked on 1 January 2027.
+
+### Does it need a jailbreak, or a Mac while it runs?
+
+No to both. It uses Developer Mode and iOS 27’s nearby-device pairing. Some iPhones have to be connected to a Mac with Xcode once.
+
+### Does it work on iPad or Android?
+
+No. It runs on iPhone only.
 
 ## Future features
 

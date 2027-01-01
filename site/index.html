@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Opalo: Skydive | Mobile Skydive for iPhone, unofficial</title>
+<meta name="description" content="Opalo is an unofficial mobile Skydive client for iPhone. Say what you want and it opens apps, taps, scrolls and types. Use ChatGPT, Claude, Gemini or Apple on-device.">
+<link rel="canonical" href="https://hemal08ce094.github.io/opalo-skydive/">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Opalo: Skydive">
+<meta property="og:title" content="Opalo: Skydive. Talk to your iPhone. It taps.">
+<meta property="og:description" content="An unofficial mobile Skydive client for iPhone. Say what you want and it opens apps, taps, scrolls and types.">
+<meta property="og:url" content="https://hemal08ce094.github.io/opalo-skydive/">
+<meta property="og:image" content="https://hemal08ce094.github.io/opalo-skydive/assets/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Opalo: Skydive. Talk to your iPhone. It taps.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" as="image" href="assets/screen-answer.webp" fetchpriority="high">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"SoftwareApplication","name":"Opalo: Skydive","alternateName":["Opalo","Mobile Skydive for iPhone"],"applicationCategory":"UtilitiesApplication","operatingSystem":"iOS 27","url":"https://hemal08ce094.github.io/opalo-skydive/","downloadUrl":"https://testflight.apple.com/join/hw1AKsqD","description":"An unofficial mobile Skydive client for iPhone. Say what you want and it opens apps, taps, scrolls and types.","author":{"@type":"Person","name":"Hemal Modi","url":"https://github.com/hemal08ce094"},"sameAs":"https://github.com/hemal08ce094/opalo-skydive","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},
+{"@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Is there a mobile version of Skydive?","acceptedAnswer":{"@type":"Answer","text":"OpenAI offers Skydive in the ChatGPT desktop apps for Mac and Windows. Opalo is a separate, unofficial app that brings the same idea to iPhone. OpenAI did not make it and does not endorse it."}},
+{"@type":"Question","name":"Is there a mobile version of Freefall?","acceptedAnswer":{"@type":"Answer","text":"Freefall is an open-source agent for desktop computers. Opalo is a different project by a different author. If you want to talk to an agent and have it tap through apps on an iPhone, that is what Opalo does."}}
+]}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="bar">
+  <a class="brand" href="#top"><img src="assets/mark.png" width="36" height="36" alt="">Opalo</a>
+  <nav class="links" aria-label="Main">
+    <a href="#examples">Examples</a><a href="#stone">The stone</a><a href="#models">Models</a><a href="#compare">Compare</a><a href="#setup">Set up</a><a href="#faq">Questions</a>
+  </nav>
+  <a class="btn small" href="https://github.com/hemal08ce094/opalo-skydive">View on GitHub</a>
+  <details class="menu">
+    <summary>Menu</summary>
+    <nav aria-label="Main, small screens">
+      <a href="#examples">Examples</a><a href="#stone">The stone</a><a href="#models">Models</a><a href="#compare">Compare</a><a href="#setup">Set up</a><a href="#faq">Questions</a><a href="https://github.com/hemal08ce094/opalo-skydive">View on GitHub</a>
+    </nav>
+  </details>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="hero-words">
+    <h1>Talk to your iPhone. It&nbsp;taps.</h1>
+    <p class="lead">Opalo: Skydive is an unofficial mobile Skydive client. Say what you want done, and it opens apps, taps, scrolls and types on the iPhone in your hand.</p>
+    <div class="actions">
+      <a class="btn lime" href="https://testflight.apple.com/join/hw1AKsqD">Join the TestFlight beta</a>
+      <a class="btn" href="#setup">See what you need</a>
+    </div>
+    <p class="fine">Free beta for iOS 27. Not made or endorsed by OpenAI.</p>
+  </div>
+  <div class="hero-art">
+    <img class="gem" src="assets/opal-ready.webp" width="640" height="640" alt="">
+    <img class="phone" src="assets/screen-answer.webp" width="720" height="1565" alt="Opalo’s chat on an iPhone. Finished request. Five steps are listed, one of which didn’t work, followed by Opalo’s comparison of the two plans.">
+  </div>
+</section>
+
+<section class="bone" id="examples">
+  <div class="wrap examples">
+    <div>
+      <h2>Ask for the whole job</h2>
+      <p class="sub">One request can cross several apps. Opalo lists each step, why it took it, and which ones led nowhere.</p>
+      <div class="asks" role="group" aria-label="Choose an example">
+        <button type="button" aria-pressed="true" data-src="assets/screen-asks.webp" data-alt="Opalo has found the school fees receipt and asks whether to send it to Priya on WhatsApp.">
+          <b>“Send the school fees receipt to my wife.”</b>
+          <span>You sign in to the bank yourself. It finds the receipt, then asks before it taps Send.</span>
+        </button>
+        <button type="button" aria-pressed="false" data-src="assets/screen-working.webp" data-alt="Opalo has typed the question into Claude and is waiting for the answer. Each step has a reason beside it.">
+          <b>“Ask Claude and ChatGPT for a one week plan to teach times tables, then tell me which is better.”</b>
+          <span>It types the same question into both apps, reads both answers and compares them.</span>
+        </button>
+      </div>
+      <p class="fine">Screens from the app, filled with made-up requests.</p>
+      <h3>Shorter ones work too</h3>
+      <ul class="short">
+        <li>Open Spotify and go to Your Library</li>
+        <li>Keep the music playing and open Calculator</li>
+        <li>Search YouTube for lo-fi music</li>
+        <li>Open Settings and tell me what this screen shows</li>
+      </ul>
+    </div>
+    <img class="phone" id="example-screen" src="assets/screen-asks.webp" width="720" height="1565" loading="lazy" alt="Opalo has found the school fees receipt and asks whether to send it to Priya on WhatsApp.">
+  </div>
+</section>
+
+<section class="stone" id="stone">
+  <div class="wrap">
+    <h2>One stone, six colors</h2>
+    <p class="sub">A small window floats over your other apps while Opalo works. The opal changes color, and the words beside it say what’s happening now and what comes next.</p>
+    <div class="stone-stage">
+      <div class="stone-view">
+        <img id="gem" src="assets/opal-working.webp" width="640" height="640" alt="" loading="lazy">
+        <p id="gem-says" aria-live="polite"><b>Working</b><span>Carrying out a step in the app in front of you.</span></p>
+      </div>
+      <div class="moods" role="group" aria-label="Choose a state">
+        <button type="button" aria-pressed="false" data-gem="ready" data-says="Waiting for you to start a session.">Ready</button>
+        <button type="button" aria-pressed="false" data-gem="listening" data-says="The microphone is on. Say what you need.">Listening</button>
+        <button type="button" aria-pressed="true" data-gem="working" data-says="Carrying out a step in the app in front of you.">Working</button>
+        <button type="button" aria-pressed="false" data-gem="asking" data-says="It needs an answer, a sign-in or a yes from you.">Needs you</button>
+        <button type="button" aria-pressed="false" data-gem="done" data-says="The request is finished, or an answer is ready to read.">Done</button>
+        <button type="button" aria-pressed="false" data-gem="paused" data-says="Nothing is being shared or tapped until you resume.">Paused</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="bone" id="models">
+  <div class="wrap">
+    <h2>Pick the model. Know what it sees.</h2>
+    <p class="sub">Your choice of model decides what leaves the phone during a session, including any notification that appears on screen.</p>
+    <dl class="models">
+      <div><dt>ChatGPT voice</dt><dd><b>Your live screen and microphone go to OpenAI.</b> This is the default. It needs your own ChatGPT account with Skydive access.</dd></div>
+      <div><dt>Apple on-device</dt><dd><b>Your screen and voice stay on the iPhone.</b> Free, and best for short, clear requests. It struggles with long ones.</dd></div>
+      <div><dt>OpenAI, Claude or Gemini</dt><dd><b>Your request and the screen’s text go to that provider.</b> Screenshots are off until you turn them on. You use your own API key, and the provider may charge you.</dd></div>
+      <div><dt>Your own server</dt><dd><b>The same text goes to the address you enter.</b> It works with any service that speaks OpenAI-style chat over HTTPS.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="care">
+  <div class="wrap care-grid">
+    <h2>It can tap the wrong thing. Watch&nbsp;it.</h2>
+    <div>
+      <p>With an API-key model, Opalo asks before it sends, pays or deletes. With ChatGPT voice, a request that needs confirmation ends the session. Neither check is perfect.</p>
+      <p>Signing in is always yours to do. Pause or stop at any time, and keep passwords, purchases and anything you can’t undo out of a session.</p>
+      <p>Autonomous Drive is a setting that stops Opalo asking first. It is off by default and turns itself off after one hour.</p>
+    </div>
+  </div>
+</section>
+
+<section class="bone" id="compare">
+  <div class="wrap">
+    <h2>Skydive, Freefall and Opalo</h2>
+    <p class="sub">All three let you talk to an agent that works your apps. Skydive and Freefall work on a computer. Opalo works on the iPhone itself.</p>
+    <div class="table" tabindex="0" role="region" aria-label="Comparison table">
+      <table>
+        <thead><tr><td></td><th scope="col">Opalo</th><th scope="col">OpenAI Skydive</th><th scope="col">Freefall</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Controls</th><td data-name="Opalo">iPhone apps</td><td data-name="OpenAI Skydive">Computer apps</td><td data-name="Freefall">Computer apps</td></tr>
+          <tr><th scope="row">Runs on</th><td data-name="Opalo">iOS 27</td><td data-name="OpenAI Skydive">ChatGPT desktop app for Mac and Windows</td><td data-name="Freefall">Mac, with Windows and Linux in preview</td></tr>
+          <tr><th scope="row">Models</th><td data-name="Opalo">ChatGPT voice, Apple on-device, OpenAI, Claude, Gemini or your own server</td><td data-name="OpenAI Skydive">OpenAI’s</td><td data-name="Freefall">OpenAI, Claude, Gemini, OpenRouter or a local model</td></tr>
+          <tr><th scope="row">Source code</th><td data-name="Opalo">Published to read. Parts are Apache 2.0, the rest is all rights reserved</td><td data-name="OpenAI Skydive">Closed</td><td data-name="Freefall">Open, MIT</td></tr>
+          <tr><th scope="row">Made by</th><td data-name="Opalo">Hemal Modi, independent</td><td data-name="OpenAI Skydive">OpenAI</td><td data-name="Freefall">Walid Boulanouar and contributors</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">Checked on 1 January 2027 against <a href="https://openai.com/index/meet-skydive/">OpenAI’s Skydive page</a> and <a href="https://github.com/walidboulanouar/freefall">Freefall’s repository</a>.</p>
+  </div>
+</section>
+
+<section class="setup" id="setup">
+  <div class="wrap">
+    <h2>What you need</h2>
+    <p class="sub">Opalo works through Apple’s developer services on the phone, so setup takes more than a normal app.</p>
+    <ol class="steps">
+      <li><b>An iPhone on iOS 27, with Wi-Fi on.</b> Some iPhones also have to be connected to a Mac with Xcode once.</li>
+      <li><b>The beta.</b> Install TestFlight, then <a href="https://testflight.apple.com/join/hw1AKsqD">join the Opalo beta</a>.</li>
+      <li><b>Developer Mode.</b> Turn it on in Settings, under Privacy &amp; Security. It lowers some of the iPhone’s protections, so turn it off when you’re done testing.</li>
+      <li><b>Pairing.</b> Opalo shows six digits. Enter them in the iPhone’s Developer Mode settings. You do this once.</li>
+      <li><b>A local VPN.</b> It routes the phone’s control traffic back to itself. It can disconnect another VPN, such as Tailscale.</li>
+    </ol>
+    <h3>Or build it yourself</h3>
+    <p>You’ll need a Mac with Xcode 27, XcodeGen, ripgrep, Python 3 and Rust.</p>
+    <div class="code"><pre tabindex="0"><code id="build">git clone https://github.com/hemal08ce094/opalo-skydive.git
+cd opalo-skydive
+cp Config/Local.xcconfig.example Config/Local.xcconfig
+bash Scripts/build-macos.sh</code></pre><button type="button" class="btn small" id="copy">Copy commands</button></div>
+    <p class="fine">Put your own team and bundle ID in Local.xcconfig before you build. The <a href="https://github.com/hemal08ce094/opalo-skydive#build-for-iphone">README</a> has the details.</p>
+  </div>
+</section>
+
+<section class="bone" id="faq">
+  <div class="wrap faq">
+    <h2>Questions</h2>
+    <div>
+      <details open><summary>Is there a mobile version of Skydive?</summary><p>OpenAI offers Skydive in the ChatGPT desktop apps for Mac and Windows. Opalo is a separate, unofficial app that brings the same idea to iPhone. OpenAI did not make it and does not endorse it.</p></details>
+      <details><summary>Is there a mobile version of Freefall?</summary><p>Freefall is an open-source agent for desktop computers. Opalo is a different project by a different author. If you want to talk to an agent and have it tap through apps on an iPhone, that is what Opalo does.</p></details>
+      <details><summary>Does it need a Mac while it runs?</summary><p>No. Once Opalo is installed and paired, the phone controls itself.</p></details>
+      <details><summary>Does it need a jailbreak?</summary><p>No. It uses Developer Mode and the pairing that Apple added for nearby devices in iOS 27.</p></details>
+      <details><summary>Is it on the App Store?</summary><p>No. You can install it through TestFlight or build it from source.</p></details>
+      <details><summary>Does it work on iPad or Android?</summary><p>No. It runs on iPhone only.</p></details>
+      <details><summary>Why did it stop partway through?</summary><p>The connection is experimental. It can drop, and a change to OpenAI’s service can break sign-in or live sessions. If it keeps happening, <a href="https://github.com/hemal08ce094/opalo-skydive/issues">open an issue</a>.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="btn lime" href="https://testflight.apple.com/join/hw1AKsqD">Join the TestFlight beta</a>
+    <p>Opalo: Skydive is by Hemal Modi, with parts by Juan Quenga used with permission. It is built on <a href="https://github.com/Raynan00/cell-use">cell-use</a> and <a href="https://github.com/hemal08ce094/opalo-skydive/blob/main/THIRD_PARTY_NOTICES.md">other projects</a>.</p>
+    <p>Opalo is independent. It has no connection to OpenAI, Apple or Freefall, and their names belong to them.</p>
+  </div>
+</footer>
+<script src="page.js"></script>
+</body>
+</html>
