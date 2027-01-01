@@ -17,7 +17,7 @@ Opalo is a voice agent for iPhone. Say what you want done, and it opens apps, ta
 
 > **“Open Spotify and go to Your Library.”**<br>
 > **“Keep the music playing and open Calculator.”**<br>
-> **“Ask Claude and ChatGPT for a one week plan to teach times tables, then tell me which is better.”**
+> **“Find a top rated biryani place on Google Maps, have ChatGPT write the invitation for Friday, and save it as a draft in Gmail.”**
 
 > [!NOTE]
 > **Unofficial iOS client · v1.0 · iOS 27**<br>
@@ -25,7 +25,7 @@ Opalo is a voice agent for iPhone. Say what you want done, and it opens apps, ta
 
 | A request in progress | Asking before it sends |
 |:--:|:--:|
-| <img src="site/assets/screen-working.webp" width="260" alt="Opalo on iPhone listing each step of a request that uses both Claude and ChatGPT"> | <img src="site/assets/screen-asks.webp" width="260" alt="Opalo on iPhone asking whether to send a receipt on WhatsApp"> |
+| <img src="site/assets/screen-working.webp" width="260" alt="Opalo on iPhone listing each step of a request that uses Google Maps, ChatGPT and Gmail"> | <img src="site/assets/screen-asks.webp" width="260" alt="Opalo on iPhone asking whether to send a receipt on WhatsApp"> |
 
 Both screens show made-up requests.
 
