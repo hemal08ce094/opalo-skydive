@@ -33,19 +33,42 @@ Both screens show made-up requests.
 
 Say the whole job once. Opalo reads what it needs in one app, keeps a note of it, and types it into the next.
 
+### Three real runs
+
+**LinkedIn to ChatGPT to Gmail** · Three apps, 30 steps, about 3 minutes 30 seconds.
+
+> “Open the first job in Jobs on LinkedIn and read it, ask ChatGPT for a short sample cover note for it that could suit any applicant, and leave that note as a new draft email in Gmail. Don’t send the email and don’t apply.”
+
+<a href="https://hemal08ce094.github.io/opalo-skydive/#across"><img src="site/assets/journey-note.webp" width="100%" alt="LinkedIn’s job list, with Opalo’s window checking the screen; A job page on LinkedIn while Opalo reads it; ChatGPT thinking after Opalo sent it the details of the job; ChatGPT’s finished cover note as Opalo taps the copy button; The same cover note in a Gmail draft with no recipient"></a>
+
+**Google Maps to ChatGPT to Gmail** · Three apps, about 3 minutes 30 seconds to the draft. Afterwards Opalo misread Gmail’s “Draft saved” message and wrote a second, plainer draft it didn’t need.
+
+> “Find a highly rated biryani restaurant in Dubai on Google Maps and read its page, ask ChatGPT to write a short dinner invitation for Friday at 8 pm with that restaurant’s name, rating and address, and leave the invitation as a new draft email in Gmail. Don’t send the email and don’t book anything.”
+
+<a href="https://hemal08ce094.github.io/opalo-skydive/#across"><img src="site/assets/journey-dinner.webp" width="100%" alt="Biryani restaurants in Dubai on Google Maps, filtered to top rated; Golden Biryani Restaurant’s page on Google Maps; ChatGPT’s dinner invitation with the restaurant’s name, 4.4 rating and address; The same invitation in a Gmail draft with no recipient"></a>
+
+**Compare two products on Amazon** · One app, 27 steps, about 3 minutes 40 seconds.
+
+> “Compare the Sony WH-1000XM5 and the Bose QuietComfort Ultra headphones on Amazon and tell me which is better value. Don’t buy anything or add anything to the basket.”
+
+<a href="https://hemal08ce094.github.io/opalo-skydive/#across"><img src="site/assets/journey-amazon.webp" width="100%" alt="Amazon’s search results, where Opalo is looking for the Sony WH-1000XM5; The Sony WH-1000XM5 page on Amazon, rated 4.4; Amazon’s search results for the Bose QuietComfort Ultra; The Bose QuietComfort Ultra page on Amazon, rated 4.3; Opalo’s comparison: Sony at ₹22,490, rated 4.4, and Bose at ₹37,900, rated 4.3"></a>
+
+Recorded on 2 January 2027 on an iPhone 16 Pro, using a development build newer than the beta and an open model on my own server. These are the runs that worked. Others that day failed, and yours may too. Private details are covered, and detours are left out of the pictures. The [website](https://hemal08ce094.github.io/opalo-skydive/#across) shows each screen larger, with a caption.
+
+### More to ask
+
 | You say | Apps | What moves between them |
 |---|---|---|
 | “Compare two nights in Lisbon next weekend on Airbnb and Booking.com, then message the better one to Sam on WhatsApp.” | Airbnb, Booking.com, WhatsApp | It runs the same search twice and notes each place’s name, price and rating. Then it picks one, writes the message from those notes and asks you before it taps Send. |
 | “Open the restaurant I saved on Instagram, check its reviews on Google Maps and see what an Uber there costs.” | Instagram, Google Maps, Uber | The restaurant’s name comes from the post and becomes the search in Google Maps. The address from Google Maps becomes the destination in Uber. It tells you the fare and leaves the booking to you. |
 | “Find the Sony WH-1000XM5 on Amazon and eBay, and add both prices to my shopping page in Notion.” | Amazon, eBay, Notion | It keeps the price, seller and delivery date from each listing, then types them into the Notion page you named. Nothing goes in a basket. |
-| “Read the job I saved on LinkedIn, ask ChatGPT for a short cover note, and leave it as a draft in Gmail.” | LinkedIn, ChatGPT, Gmail | The job post becomes part of the question to ChatGPT. The answer becomes the body of the email. It stops at the draft, so you can read it first. |
 | “Take the last three songs I liked on Spotify and find a live version of each on YouTube.” | Spotify, YouTube | It notes three titles and artists, then searches YouTube once for each. If one has no live version, it says so and carries on with the others. |
 
 **How the details travel.** Apps on an iPhone can’t see inside each other. Opalo reads the words on screen, as you would, and after every step it updates a short note of what’s finished, what’s left and what it learned. When an answer needs a whole page, it scrolls to the end and keeps the page until the request is done. If a step changes nothing, it tries another way or tells you what’s missing.
 
 **What to expect**
 
-- These are examples of what to ask, not recordings of finished runs. Long requests can take minutes, and they can go wrong, so watch the screen.
+- The four requests in the table are ideas to try, not recorded runs. Long requests can take minutes, and they can go wrong, so watch the screen.
 - They need a capable model, such as OpenAI, Claude or Gemini with your own key. Apple’s on-device model is best for short requests.
 - With an API-key model, Opalo asks before it sends, pays or deletes, unless you turn on Autonomous Drive. Signing in is always yours to do.
 - It carries words and numbers. A photo or file can only move if the app has its own Share button for it.
