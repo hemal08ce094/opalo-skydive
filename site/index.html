@@ -70,16 +70,16 @@
       <h2>Ask for the whole job</h2>
       <p class="sub">One request can cross several apps. Opalo lists each step, why it took it, and which ones led nowhere.</p>
       <div class="asks" role="group" aria-label="Choose an example">
-        <button type="button" aria-pressed="true" data-src="assets/screen-asks.webp" data-alt="Opalo has found the school fees receipt and asks whether to send it to Priya on WhatsApp.">
-          <b>“Send the school fees receipt to my wife.”</b>
-          <span>You sign in to the bank yourself. It finds the receipt, then asks before it taps Send.</span>
+        <button type="button" aria-pressed="true" data-film="film-fees">
+          <b>“In my bank app, find the school fees I paid by credit card and send the receipt to Priya on WhatsApp.”</b>
+          <span>You sign in to the bank yourself. Opalo finds the payment, takes a picture of the receipt and opens the right chat. You decide whether it’s sent.</span>
         </button>
-        <button type="button" aria-pressed="false" data-src="assets/screen-working.webp" data-alt="Opalo has read the restaurant’s page and is waiting for ChatGPT to write the invitation. Each step has a reason beside it.">
-          <b>“Find a top rated biryani place on Google Maps, have ChatGPT write the invitation for Friday, and save it as a draft in Gmail.”</b>
+        <button type="button" aria-pressed="false" data-film="film-dinner">
+          <b>“Find a highly rated biryani restaurant in Dubai on Google Maps, ask ChatGPT to write a dinner invitation for Friday, and leave it as a draft in Gmail.”</b>
           <span>It reads the restaurant’s page, gets the words from ChatGPT and pastes them into a draft. You decide whether to send it.</span>
         </button>
       </div>
-      <p class="fine">Screens from the app, filled with made-up requests.</p>
+      <p class="fine">Recorded on an iPhone 16 Pro. For the school fees, the name and photo are changed, and messages and bank details are covered. Opalo got stuck choosing the picture in WhatsApp, so I helped there and tapped Send myself. Its window is left out of the last picture.</p>
       <h3>Shorter ones work too</h3>
       <ul class="short">
         <li>Open Spotify and go to Your Library</li>
@@ -88,7 +88,15 @@
         <li>Open Settings and tell me what this screen shows</li>
       </ul>
     </div>
-    <img class="phone" id="example-screen" src="assets/screen-asks.webp" width="720" height="1565" loading="lazy" alt="Opalo has found the school fees receipt and asks whether to send it to Priya on WhatsApp.">
+    <div class="drive" id="drive">
+      <div class="phone" role="group" aria-label="The request, screen by screen">
+        <ol class="film" id="film-fees"><li data-app="Bank app" data-does="Finds the school fees among the card payments" data-tap="49.8,47.4"><img src="assets/journey-fees-1.webp" width="603" height="1311" loading="lazy" alt="A bank app’s transactions with names and amounts covered. Opalo’s window says it is tapping the school fees payment"></li><li data-app="Bank app" data-does="Opens the payment and takes a screenshot of the receipt" data-tap="shot"><img src="assets/journey-fees-2.webp" width="603" height="1311" loading="lazy" alt="The payment’s receipt with private details covered. Opalo’s window says it is taking a screenshot"></li><li data-app="WhatsApp" data-does="Switches to WhatsApp and opens Priya’s chat" data-tap=""><img src="assets/journey-fees-3.webp" width="603" height="1311" loading="lazy" alt="Priya’s WhatsApp chat, without its messages, as Opalo opens it"></li><li data-app="WhatsApp" data-does="The receipt is picked from Photos" data-tap=""><img src="assets/journey-fees-4.webp" width="603" height="1311" loading="lazy" alt="WhatsApp’s photo picker with one picture selected and the others covered"></li><li data-app="WhatsApp" data-does="The receipt is in the chat, once you tap Send" data-tap=""><img src="assets/journey-fees-5.webp" width="603" height="1311" loading="lazy" alt="The receipt sent in Priya’s WhatsApp chat"></li></ol>
+        <ol class="film" id="film-dinner" hidden><li data-app="Google Maps" data-does="Searches for top rated biryani" data-tap="27,40.5"><img src="assets/journey-dinner-1.webp" width="603" height="1311" loading="lazy" alt="Biryani restaurants in Dubai on Google Maps, filtered to top rated"></li><li data-app="Google Maps" data-does="Opens one and reads its rating and address" data-tap=""><img src="assets/journey-dinner-2.webp" width="603" height="1311" loading="lazy" alt="Golden Biryani Restaurant’s page on Google Maps"></li><li data-app="ChatGPT" data-does="Switches to ChatGPT, which writes the invitation" data-tap="2.7,73"><img src="assets/journey-dinner-3.webp" width="603" height="1311" loading="lazy" alt="ChatGPT’s dinner invitation with the restaurant’s name, 4.4 rating and address"></li><li data-app="Gmail" data-does="Pastes it into a new Gmail draft" data-tap=""><img src="assets/journey-dinner-4.webp" width="603" height="1311" loading="lazy" alt="The same invitation in a Gmail draft with no recipient"></li></ol>
+        <i class="touch" aria-hidden="true"></i>
+      </div>
+      <p class="now"><b id="now-app">Bank app</b> <span id="now-does">Finds the school fees among the card payments</span></p>
+      <div class="reel"><button type="button" class="play" id="play">Play</button><div class="ticks" id="steps"></div></div>
+    </div>
   </div>
 </section>
 
