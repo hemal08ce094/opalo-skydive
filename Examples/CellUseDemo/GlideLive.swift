@@ -480,6 +480,7 @@ private final class Events: NSObject, RTCDataChannelDelegate {
         capture?.stopCapture()
         errand?.cancel(); errand = nil; proposal = nil; unfinished = nil
         voice?.finish(); voice = nil; act = nil
+        ScreenPicture.shared.forget()
         clearNotes()
         let failureIssue: ControlIssue? = switch end {
         case .phoneDisconnected: .disconnected
@@ -804,6 +805,50 @@ private final class Events: NSObject, RTCDataChannelDelegate {
         } catch { return false }
     }
 
+    private func use(_ control: PhoneControl, _ device: DeviceSession, _ model: ProbeModel) async throws {
+        switch control {
+        case .screenshot: try await takePicture(device,model)
+        case .pasteScreenshot:
+            guard ScreenPicture.shared.copy() else { throw GlideError("No screenshot to paste.") }
+            try await device.command(.keyTap(.character("v"),modifiers:.command))
+        case .volumeUp: try await device.command(.buttonTap(.volumeUp))
+        case .volumeDown: try await device.command(.buttonTap(.volumeDown))
+        case .lock: try await device.command(.buttonTap(.lock))
+        case .controlCenter, .notifications:
+            guard let path = control.swipe else { return }
+            try await drag(path.from,path.to,device,model)
+        }
+    }
+
+    private func drag(_ from: CGPoint, _ to: CGPoint, _ device: DeviceSession, _ model: ProbeModel) async throws {
+        try await PhoneInputDelivery.deliver(.swipe(fromX:from.x,fromY:from.y,toX:to.x,toY:to.y,duration:0.3),settleVertical:true,
+            contextIsValid:{ self.searchable(model) },
+            send:{ try await device.command(CellUseRuntime.nativeCommand($0,width:Int(self.originalSize.width),height:Int(self.originalSize.height))) })
+    }
+
+    /// The full-size screen, without Opalo’s own window if that can be moved out of the way.
+    private func takePicture(_ device: DeviceSession, _ model: ProbeModel) async throws {
+        ScreenPicture.shared.forget()
+        guard let first = model.latestFrame?.image else { throw GlideError("No picture.") }
+        var picture = first
+        if floating.isShowing, case let hidden = floating.place(among:try await ScreenView.read(first).items), !hidden.isNull {
+            let size = (first.width,first.height)
+            try await drag(CGPoint(x:hidden.midX,y:hidden.midY),CGPoint(x:hidden.midX,y:hidden.midY > 0.5 ? 0.18 : 0.8),device,model)
+            let moved = Date().addingTimeInterval(0.7)
+            for _ in 0..<12 {
+                try await Task.sleep(for:.milliseconds(250))
+                guard let second = recentScreen(model,after:moved), (second.width,second.height) == size else { continue }
+                let now = floating.place(among:try await ScreenView.read(second).items)
+                guard !now.isNull, !now.intersects(hidden), let clean = CleanScreen.merge(first,hidden:hidden,with:second) else { continue }
+                picture = clean
+                break
+            }
+            SessionTrace.add("screenshot: own window \(picture === first ? "still showing" : "removed")")
+        }
+        await ScreenPicture.shared.keep(picture)
+        SessionTrace.add("screenshot: \(ScreenPicture.shared.result)")
+    }
+
     /// Types into Search, which must already be open.
     func typeInSearch(_ text: String, _ model: ProbeModel) async -> Bool {
         guard PhoneAction.typeText(text).inputValidationError == nil else { return false }
@@ -1103,9 +1148,11 @@ private final class Events: NSObject, RTCDataChannelDelegate {
             let kind = body["type"] as? String
             if kind != "computer.ink" { flushReply() }
             let began = ProcessInfo.processInfo.systemUptime
+            let control = PhoneControl.parse(body)
             let launch = QuickLaunch.parse(body)
             let actionKind: GlideReport.Kind
-            if let launch { actionKind = launch == .routine ? .shortcut : .launch }
+            if control != nil { actionKind = .control }
+            else if let launch { actionKind = launch == .routine ? .shortcut : .launch }
             else { actionKind = GlideCursor.requestsHome(body) ? .home : .init(command:kind) }
             if voice == nil { RunLog.shared.spoken(actionKind.rawValue,why:spokenWhy) }
             // Text replies never enter the touch or keyboard decoder.
@@ -1226,6 +1273,21 @@ private final class Events: NSObject, RTCDataChannelDelegate {
                         touching = false
                         contactTimeout?.cancel()
                         lastAction = Date()
+                    }
+                } else if let control {
+                    issue = checking ? .safetyCheck : .inputUnavailable
+                    guard !checking, !touching, cursor.dragStart == nil, leftApp, let device, model.inputReady,
+                          model.session?.id == device.id, model.latestFrame.map(valid) == true else { throw GlideError("Control unavailable.") }
+                    issue = .deliveryFailed
+                    try await use(control,device,model)
+                    try Task.checkCancellation()
+                    guard transition == current, streaming else { throw GlideError("Screen changed.") }
+                    inputs += 1
+                    lastAction = Date()
+                    if control.swipe != nil || control == .pasteScreenshot {
+                        navigated = true
+                        shareAfter = lastAction.addingTimeInterval(0.35)
+                        frameTime = .distantPast
                     }
                 } else if let launch {
                     issue = checking ? .safetyCheck : .inputUnavailable

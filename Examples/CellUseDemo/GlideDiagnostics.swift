@@ -10,7 +10,7 @@ struct GlideReport: Codable, Sendable {
     }
     enum Kind: String, Codable {
         case launch, shortcut, home, move, click, drag, hold, scroll, hotkey, press, text, release
-        case wait, sleep, inspect, confirm, hangup, feedback, unknown
+        case wait, sleep, inspect, confirm, hangup, feedback, control, unknown
         init(command: String?) {
             guard let command, command.hasPrefix("computer.") else { self = .unknown; return }
             self = Kind(rawValue:String(command.dropFirst(9))) ?? .unknown

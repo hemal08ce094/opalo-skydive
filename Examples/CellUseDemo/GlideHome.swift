@@ -419,7 +419,7 @@ struct GlideHome: View {
             if phase == .active, UserDefaults.standard.string(forKey:"setupGuide") != nil { setup = true }
             #endif
             model.sceneChanged(isBackground:phase == .background, streamingAudio:live.streaming)
-            if phase == .active { handleShortcut() }
+            if phase == .active { handleShortcut(); Task { await ScreenPicture.shared.saveWaiting() } }
         }
     }
 }

@@ -16,6 +16,9 @@ enum Step: Equatable, Sendable {
     case openApp(String)
     case swipe(forward: Bool)
     case back
+    /// Touch and hold, which opens a menu.
+    case hold(String, CGPoint)
+    case control(PhoneControl)
     case answer(String)
     case ask(String)
     case done
@@ -447,6 +450,8 @@ extension Step {
         case .scroll(let down): down ? "scrolled down" : "scrolled up"
         case .swipe(let forward): forward ? "swiped to the next page" : "swiped to the previous page"
         case .back: "went back"
+        case .hold(let label,_): "held \(label)"
+        case .control(let control): control.summary
         case .home: "went to the Home Screen"
         case .type(let text): "typed \(text)"
         case .openApp(let name): "opened \(name)"

@@ -66,6 +66,7 @@ struct Run: Identifiable, Codable, Equatable, Sendable {
         case "press", "hotkey": "Pressing a button"
         case "home": "Going to the Home Screen"
         case "launch", "shortcut": "Opening an app"
+        case "control": "Using an iPhone control"
         default: nil
         }
         guard let title else { return }

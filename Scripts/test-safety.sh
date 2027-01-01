@@ -18,8 +18,8 @@ open(t+'/rules.swift','w').write('import Foundation\nimport CoreGraphics\n'+'\n'
  'struct InstalledApp: Equatable, Sendable { let name: String, bundle: String }',
  'struct ScreenItem { let text: String; let frame: CGRect; var center: CGPoint { CGPoint(x:frame.midX,y:frame.midY) } }',
  'struct ScreenView { let items: [ScreenItem] }',
- block(flow,'enum ModelFence'),block(flow,'enum Owner'),block(flow,'enum SignIn'),block(plan,'enum Step:'),block(plan,'enum StepGuard'),block(open(d+'/AutonomousDrive.swift').read(),'enum AutonomousDrive'),block(plan,'enum ScreenPrivacy'),
- 'struct GoalMove { enum Action: Equatable { case step(Step), other }; let action: Action, effect: String; var enter = false\n'+block(goal,'var isSerious')+'\n'+block(goal,'var soundsSerious')+'}']))
+ block(flow,'enum ModelFence'),block(flow,'enum Owner'),block(flow,'enum SignIn'),block(open(d+'/PhoneControl.swift').read(),'enum PhoneControl'),block(plan,'enum Step:'),block(plan,'enum StepGuard'),block(open(d+'/AutonomousDrive.swift').read(),'enum AutonomousDrive'),block(plan,'enum ScreenPrivacy'),
+ 'struct GoalMove { enum Action: Equatable { case step(Step), siri(String), other }; let action: Action, effect: String; var enter = false\n'+block(goal,'var isPhoneControl')+'\n'+block(goal,'var isSerious')+'\n'+block(goal,'var soundsSerious')+'}']))
 P
 cat > "$tmp/main.swift" <<'SWIFT'
 import Foundation
@@ -59,6 +59,10 @@ precondition(!SignIn.isShown(screen(["Accounts","School fees","Yesterday","Trans
 precondition(move("Continuar","pay").isSerious && move("OK","access").isSerious && move("Listo","send").isSerious)
 precondition(!move("Card details").isSerious && !move("Card details").soundsSerious)
 for label in ["Confirm","Pay now","Transfer now","Send icon","Submit","Delete"] { precondition(move(label).soundsSerious,label) }
+
+// iPhone controls never wait for a yes. Holding a button is judged like tapping it.
+precondition(!GoalMove(action:.step(.control(.lock)),effect:"access").isSerious && !GoalMove(action:.siri("turn on the flashlight"),effect:"access").isSerious)
+precondition(GoalMove(action:.step(.hold("Send",.zero)),effect:"none").soundsSerious && GoalMove(action:.step(.hold("Buy",.zero)),effect:"pay").isSerious)
 
 // What reaches the model
 for (text,secret) in [("AED 4,250.00","4,250"),("AE07 0331 2345 6789 0123 456","0331"),("Card •••• 1234","1234"),("me@example.com","example")] {

@@ -141,6 +141,7 @@ extension GlideLive {
     /// Opening an app or a link needs no model.
     private static func isInstant(_ request: String, _ apps: [InstalledApp]) -> Bool {
         guard Steps.split(request).count == 1 else { return false }
+        if PhoneControl.named(request) != nil { return true }
         if let link = Links.find(request,in:apps) { return !link.more }
         if let (_,rest) = InstalledApps.request(request,in:apps) { return rest == nil }
         return PlainCommands.isHome(request)
@@ -151,6 +152,11 @@ extension GlideLive {
         turn.later = later
         var fresh: ScreenView?, still = 0
         if siriOpen { try await dismissSiri(model) }
+        if approved == nil, turn.taken.isEmpty, let control = PhoneControl.named(turn.request) { return try await use(control,turn,model) }
+        // Without a model that can find its way through a chat, a screenshot can’t be sent safely.
+        if approved == nil, turn.taken.isEmpty, engine == .onDevice, ScreenPicture.shared.latest != nil, ["share ","send "].contains(where:{ turn.request.plain.hasPrefix($0) }) {
+            return .stopped(.help,"\(ScreenPicture.shared.message) Sending it to someone needs ChatGPT or another model. Choose one in Opalo’s settings.")
+        }
         // A link goes straight to a search, route or page. If it’s refused, use the screen.
         if approved == nil, turn.taken.isEmpty, let shortcut = Links.find(turn.request,in:InstalledApps.current()) {
             let shown = await launch(shortcut.app,model,link:shortcut.link)
@@ -300,6 +306,22 @@ extension GlideLive {
         return .stopped(.help,"I need more steps for this. Say “keep going” to continue.")
     }
 
+    /// A control of the iPhone itself, asked for on its own.
+    private func use(_ control: PhoneControl, _ turn: Turn, _ model: ProbeModel) async throws -> Outcome {
+        if !model.backgrounded {
+            // Opalo’s own page is never what someone wants a picture of.
+            if control == .screenshot { leaveUnfinished(turn); return .stopped(.help,"Which page should I take a screenshot of?") }
+            guard await send(["type":"computer.press","key":"home"],model) else { return .stopped(.help,"I couldn’t leave Opalo.") }
+        }
+        RunLog.shared.step(control.doing,why:"You asked: \(turn.request)")
+        guard let screen = try await look(model,[]), await perform(.control(control),on:screen,model) else {
+            RunLog.shared.mark(.failed,"The phone didn’t accept it")
+            return .stopped(.help,"I couldn’t do that. Ask me again.")
+        }
+        guard control == .screenshot else { return .finished }
+        return ScreenPicture.shared.latest == nil ? .stopped(.help,ScreenPicture.shared.message) : .answered(ScreenPicture.shared.message)
+    }
+
     /// Looks for something named, scrolling down to the end and then back up.
     private func locate(_ target: Flow.Target, from start: ScreenView, _ model: ProbeModel, _ avoid: Set<String>) async throws -> (ScreenItem,ScreenView)? {
         var screen = start
@@ -328,7 +350,7 @@ extension GlideLive {
 
     private static func checkable(_ step: Step) -> Bool {
         switch step {
-        case .tap, .scroll, .swipe, .type: true
+        case .tap, .hold, .scroll, .swipe, .type: true
         // Going Home or back can land on a screen that already looked the same.
         default: false
         }
@@ -393,6 +415,12 @@ extension GlideLive {
         case .home: return await send(["type":"computer.press","key":"home"],model)
         case .type(let text): return await type(text,model)
         case .openApp(let name): return await open(name,model)
+        case .hold(_,let point):
+            let place = cursor.pixel(point.x,point.y)
+            guard await send(["type":"computer.hold","button":"left","from":place],model) else { return false }
+            try? await Task.sleep(for:.milliseconds(700))
+            return await send(["type":"computer.release"],model)
+        case .control(let control): return await send(["type":"computer.text","text":control.token],model)
         case .answer, .ask, .done: return true
         }
     }
@@ -432,7 +460,7 @@ extension GlideLive {
         return false
     }
 
-    private func dismissSiri(_ model: ProbeModel) async throws {
+    func dismissSiri(_ model: ProbeModel) async throws {
         siriOpen = false
         for attempt in 0..<3 {
             let time = Date()
@@ -464,7 +492,7 @@ extension GlideLive {
 
     /// Hands the request to Siri through the Search field. Returns nil if that
     /// isn’t possible here, so the usual steps can try instead.
-    private func askSiri(_ words: String, _ model: ProbeModel) async throws -> Outcome? {
+    func askSiri(_ words: String, _ model: ProbeModel) async throws -> Outcome? {
         let text = words.replacingOccurrences(of:"’",with:"'").folding(options:.diacriticInsensitive,locale:nil)
         tell(.progress,"Asking Siri…")
         let covered = model.backgrounded ? (try await look(model,[]))?.covered ?? .null : .null

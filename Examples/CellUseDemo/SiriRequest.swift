@@ -32,6 +32,12 @@ enum SiriRequest {
         return false
     }
 
+    /// Only switches and tools of the iPhone. Messages and calls go through their own apps, where Opalo can check them.
+    static func isControl(_ request: String) -> Bool {
+        let said = words(request).plain
+        return handles(request) && !["call ","facetime ","text ","message ","send ","read my messages","delete "].contains { said.hasPrefix($0) }
+    }
+
     /// Siri doesn’t need “please” or “can you”.
     static func words(_ request: String) -> String {
         var said = request.trimmingCharacters(in:CharacterSet(charactersIn:" ,.?!"))
@@ -39,5 +45,22 @@ enum SiriRequest {
             said = String(said.dropFirst(start.count+1))
         }
         return said
+    }
+}
+
+extension PhoneControl {
+    /// A whole request that is only this control, so no model is needed.
+    static func named(_ request: String) -> Self? {
+        var said = request.plain
+        for start in ["please ","can you ","could you ","opalo "] where said.hasPrefix(start) { said = String(said.dropFirst(start.count)) }
+        if said.hasSuffix(" please") { said = String(said.dropLast(7)) }
+        switch said {
+        case "take a screenshot", "take screenshot", "screenshot", "screenshot this", "take a screenshot of this", "take a screenshot of this screen",
+             "take a screenshot of this page", "take a screen shot", "capture the screen", "capture this screen": return .screenshot
+        case "open control center", "open control centre", "open the control center", "open the control centre", "show control center", "show control centre": return .controlCenter
+        case "open notifications", "show notifications", "show my notifications", "open my notifications", "open notification center", "open notification centre": return .notifications
+        case "lock my phone", "lock the phone", "lock my iphone", "lock the iphone", "lock the screen", "lock my screen": return .lock
+        default: return nil
+        }
     }
 }
