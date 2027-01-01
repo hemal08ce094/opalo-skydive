@@ -364,7 +364,9 @@ extension GlideLive {
             if again.times > 1, case .step(let step) = move.action {
                 switch step {
                 case .tap, .hold: result += ". That’s \(again.times) times now. If this is a text field, give its number to type, write or paste: each replaces what it holds"
-                default: break
+                case .scroll, .type: break
+                // A playing video changes the screen by itself, which looks like progress.
+                default: if again.times > 2 { result += ". That’s \(again.times) times now without getting there. Do something else: the app’s own search, tabs, close or minimise button, a swipe down, or open the right app" }
                 }
             }
             turn.taken.append("\(move.name): \(result)")
@@ -493,6 +495,11 @@ extension GlideLive {
                 went(move,.failed,"not typed, because nobody gave that address or number. Leave it empty if the request works without it, as a draft does, or ask the owner")
                 continue
             }
+            if case .step(.type(let words)) = move.action, !turn.notes.isEmpty,
+               let wrong = ModelFence.misremembered(words,sources:[turn.request,screen.items.map(\.text).joined(separator:"\n")] + turn.notes.map(\.text)) {
+                went(move,.failed,"not typed, because \(wrong) isn’t on any page you kept. Use write with this field’s number, which copies the facts from the page")
+                continue
+            }
             if !AutonomousDrive.isOn, move.effect != "approved", move.isSerious || move.soundsSerious {
                 var result = move.isSerious ? (move.effect == "pay" ? "money" : "person") : "unsure"
                 if !move.isSerious { result = await outcome(of:move,typed,screen,brain) }
@@ -603,6 +610,9 @@ extension GlideLive {
                 guard !turn.notes.isEmpty else { went(move,.failed,"no page is kept yet, so there’s nothing to write from"); continue }
                 guard ApplePlanner.problem == nil else { return .stopped(.help,"Turn on Apple Intelligence so I can write this privately on this iPhone.") }
                 let words = try await Journey.compose(what,turn.request,turn.notes)
+                guard ModelFence.misremembered(words,sources:[turn.request] + turn.notes.map(\.text)) == nil else {
+                    went(move,.failed,"not typed, because a number in it isn’t on any page you kept. Open the page with the right facts and read_page it again"); continue
+                }
                 await clear(move.field,model)
                 let done = await type(words,model)
                 if done { typed = words; unused = "" }

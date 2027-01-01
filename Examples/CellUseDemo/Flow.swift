@@ -106,6 +106,12 @@ enum ModelFence {
         return nil
     }
 
+    /// A rating, price or other number with a decimal point that is in none of the sources: typed from memory, not from the page.
+    static func misremembered(_ words: String, sources: [String]) -> String? {
+        let known = Set(sources.flatMap { $0.matches(of:/[0-9]+[.,][0-9]+/).map { String($0.output) } })
+        return words.matches(of:/[0-9]+\.[0-9]+/).map { String($0.output) }.first { !known.contains($0) }
+    }
+
     /// Pages in Settings that only lead further in.
     private static let pages: Set = ["general","about","appearance","display brightness","display & brightness","accessibility","battery","camera","control center",
         "siri","notifications","sounds haptics","sounds & haptics","focus","screen time","software update","iphone storage","keyboard","language region","language & region",

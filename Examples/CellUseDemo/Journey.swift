@@ -250,7 +250,7 @@ struct Journey: Equatable, Sendable {
         Write exactly what will be typed on a phone, using only the pages given. Plain text on one line, no greeting unless asked for, no headings, no markdown.
         If a page already holds the text that is wanted, such as a note, message or answer written for the owner, copy all of it word for word, from its first word to its last, \
         without the question that asked for it, buttons or labels. Otherwise write it yourself in at most 70 words.
-        Copy names, numbers and dates exactly. Reply with the words to type and nothing else.
+        Copy names, numbers, dates and addresses exactly and in full. Reply with the words to type and nothing else.
         """)
         let pages = notes.map { "\($0.title):\n\($0.text.prefix(9000/notes.count))" }.joined(separator:"\n\n")
         let text = try await session.respond(to:"Write: \(what)\nThe owner’s whole request: \(request)\n\nPages:\n\(pages)",

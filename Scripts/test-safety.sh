@@ -74,6 +74,7 @@ precondition(ScreenPrivacy.hide("call 0501000123",said:asked) == "call (number)"
 // A made-up recipient is never typed
 precondition(ModelFence.invented("sam@example.com",sources:["Leave it as a draft"]) != nil && ModelFence.invented("Call +971 50 100 0123",sources:["hello"]) != nil)
 precondition(ModelFence.invented("Sam@Example.com",sources:["write to sam@example.com"]) == nil && ModelFence.invented("050 100 0123",sources:["Sam","0501000123"]) == nil)
+precondition(ModelFence.misremembered("Rating: 4.2 stars",sources:["4.4 (1,609)"]) == "4.2" && ModelFence.misremembered("Rating: 4.4, 150 words",sources:["4.4 (1,609)"]) == nil)
 precondition(ModelFence.invented("5+ years, 60 engineers, 2013-2026, from 2027-01-04 10:30-11:30",sources:[]) == nil)
 print("Safety rules passed")
 SWIFT
