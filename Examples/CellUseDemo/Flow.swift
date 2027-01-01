@@ -92,6 +92,20 @@ enum LocalText {
 
 /// Limits on what a model may choose by itself. Steps the owner names aren’t limited.
 enum ModelFence {
+    /// An email address or phone number in the words that is in none of the sources, so the model made it up.
+    static func invented(_ words: String, sources: [String]) -> String? {
+        let known = sources.joined(separator:"\n").lowercased()
+        let digits = known.filter { ("0"..."9").contains($0) || $0 == "\n" }
+        for match in words.matches(of:/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/) where !known.contains(match.output.lowercased()) { return String(match.output) }
+        for match in words.replacing(/[0-9]{4}-[0-9]{2}-[0-9]{2}/,with:"/").matches(of:/\+?[0-9](?:[ ().\-]{0,2}[0-9]){6,}/) {
+            let number = match.output.filter { ("0"..."9").contains($0) }
+            // Shorter runs are dates, times and years.
+            guard number.count > 8 || match.output.hasPrefix("+") || match.output.hasPrefix("0") else { continue }
+            if !digits.contains(number) { return String(match.output) }
+        }
+        return nil
+    }
+
     /// Pages in Settings that only lead further in.
     private static let pages: Set = ["general","about","appearance","display brightness","display & brightness","accessibility","battery","camera","control center",
         "siri","notifications","sounds haptics","sounds & haptics","focus","screen time","software update","iphone storage","keyboard","language region","language & region",

@@ -71,6 +71,10 @@ for (text,secret) in [("AED 4,250.00","4,250"),("AE07 0331 2345 6789 0123 456","
 let asked = "Compare the Sony WH-1000XM5 on Amazon"
 precondition(ScreenPrivacy.hide("Sony WH-1000XM5 for AED 1,299 on card 4111 1111 1111 1111",said:asked) == "Sony WH-1000XM5 for (amount) on card (number)")
 precondition(ScreenPrivacy.hide("call 0501000123",said:asked) == "call (number)" && ScreenPrivacy.hide("WH-1000XM5",said:"hello") == ScreenPrivacy.hide("WH-1000XM5"))
+// A made-up recipient is never typed
+precondition(ModelFence.invented("sam@example.com",sources:["Leave it as a draft"]) != nil && ModelFence.invented("Call +971 50 100 0123",sources:["hello"]) != nil)
+precondition(ModelFence.invented("Sam@Example.com",sources:["write to sam@example.com"]) == nil && ModelFence.invented("050 100 0123",sources:["Sam","0501000123"]) == nil)
+precondition(ModelFence.invented("5+ years, 60 engineers, 2013-2026, from 2027-01-04 10:30-11:30",sources:[]) == nil)
 print("Safety rules passed")
 SWIFT
 grep -h -A8 "var plain: String" $D/*.swift | head -1 >/dev/null
