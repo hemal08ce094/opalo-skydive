@@ -388,9 +388,16 @@ extension GlideLive {
 
     /// Reads the screen without Opalo’s own icon, window or messages, which
     /// would bring Opalo to the front if tapped.
-    func look(_ model: ProbeModel, _ avoid: Set<String>) async throws -> ScreenView? {
+    /// `live` takes the next picture as it is. Banners and videos that keep moving would otherwise hold it up.
+    func look(_ model: ProbeModel, _ avoid: Set<String>, live: Bool = false) async throws -> ScreenView? {
         let began = Date()
-        guard let image = try await freshScreen(model) else { SessionTrace.add("   no fresh picture after \(String(format:"%.1f",Date().timeIntervalSince(began))) s"); return nil }
+        var next: CGImage?
+        for _ in 0..<20 where live && next == nil {
+            next = recentScreen(model,after:max(lastAction,shareAfter))
+            if next == nil { try await Task.sleep(for:.milliseconds(60)) }
+        }
+        if next == nil { next = try await freshScreen(model) }
+        guard let image = next else { SessionTrace.add("   no fresh picture after \(String(format:"%.1f",Date().timeIntervalSince(began))) s"); return nil }
         let seen = Date()
         defer {
             let wait = seen.timeIntervalSince(began), read = Date().timeIntervalSince(seen)
@@ -440,12 +447,15 @@ extension GlideLive {
         // A swipe that starts on Opalo’s own window moves the window, or opens Opalo.
         let isLow = !covered.isNull && covered.midY > 0.5
         let top = covered.isNull || isLow ? 0.2 : max(0.2,covered.maxY+0.05), bottom = isLow ? min(0.78,covered.minY-0.05) : 0.78
+        // While working through a request, each look checks for itself whether the page moved.
+        if ownSteps, await quickDrag(CGPoint(x:x,y:down ? top+0.08 : bottom),CGPoint(x:x,y:down ? bottom : top),rest:0.12,model) { return true }
         return await send(["type":"computer.drag","button":"left","from":point(down ? top+0.08 : bottom),"to":point(down ? bottom : top)],model)
     }
 
     func type(_ text: String, _ model: ProbeModel) async -> Bool {
         let plain = TypedText.plain(text)
         guard !plain.isEmpty, TypedText.keepsLetters(text) else { return false }
+        if plain.count > 32, canPaste, await paste(plain,model) { return true }
         var rest = Substring(plain)
         while !rest.isEmpty {
             // Sent key by key, so a pause in the picture can’t cut the words short.

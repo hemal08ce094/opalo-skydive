@@ -158,8 +158,11 @@ struct GoalMove: Equatable {
 
     How to work:
     Look at how the last step went. If it changed nothing or wasn’t what you expected, don’t repeat it. Work out why, write that in the memo and try another way: another button, scrolling, going back, searching.
+    If a page asks for a permission, sign-up or offer the request doesn’t need, leave that page with back or its close button. Don’t accept it and don’t ask the owner about it.
+    To search, type into the search field itself, the one with words in it, not an icon beside it.
     The keyboard never shows, because you type like an external keyboard.
     Another app can come to the front by itself, for example from a call or a notification. If the page isn’t from the app you opened last, touch nothing in it, not even Skip or Close. Use open_app to go back.
+    To search for something else, type the new words into the search field with enter, even if it still holds old words. Don’t tap old suggestions.
     Most apps have a search field or a search icon. An assistant has a message field, usually near the bottom: type there, tap its send icon, then wait for the full answer. Its open chat takes a new question on any subject, so don’t look for a new chat. If your words are still in the field, they haven’t been sent.
     Only read_page a page that really is what the owner asked for. Keep every page you need before report or write. If something isn’t there after a fair search, move on and say so in report.
     A receipt, photo or file is sent from its own page with its share button.
@@ -244,6 +247,8 @@ struct GoalMove: Equatable {
         case "swipe_right": .step(.swipe(forward:false))
         default: .step(try RemotePlanner.step(String(text[open...close]),on:screen))
         }
+        // An item that isn’t there is the model’s slip, not a question for the owner.
+        if reply.action != "ask", case .step(.ask) = action { throw PlannerError.network("The model’s reply couldn’t be understood.") }
         func line(_ text: String?, _ most: Int) -> String {
             let line = (text ?? "").split(whereSeparator:\.isWhitespace).joined(separator:" ")
             return line.count > most ? line.prefix(most-1).trimmingCharacters(in:.whitespaces) + "…" : line
@@ -305,15 +310,25 @@ extension GlideLive {
     /// Works on a whole request: look, decide, act, see what changed. The model makes every choice.
     /// Code here only carries out its steps, tells it how they went, and guards what can’t be undone.
     func pursue(_ start: Turn, _ brain: any GoalBrain, _ model: ProbeModel, approved: Step?) async throws -> Outcome {
-        var turn = start, allowed = approved, mistakes = 0, typed = "", visits = [String:Int](), rethinks = 0, dead = [ScreenItem](), calm = ""
+        var turn = start, allowed = approved, mistakes = 0, typed = "", isSamePage = false, visits = [String:Int](), rethinks = 0, dead = [ScreenItem](), calm = ""
         let log = RunLog.shared
         ownSteps = true
+        canPaste = true
         defer { ownSteps = false }
+        var strangers: Task<String?,Never>?
+        defer { strangers?.cancel() }
         if !model.backgrounded { guard await send(["type":"computer.press","key":"home"],model) else { return .stopped(.help,"I couldn’t leave Opalo.") } }
         if turn.taken.isEmpty, allowed == nil {
             tell(.progress,"Reading your request",next:"choose the first step")
-            let blank = ScreenView(image:Icons.blank,items:[])
-            if let text = try? await brain.reply(rules:GoalMove.unknowns,prompt:turn.request,screen:blank), let first = GoalMove.questions(text,in:turn.request).first(where:{ question in
+            // Asked while the first step is being chosen. Nothing is pressed before both answers are in.
+            let request = turn.request, blank = ScreenView(image:Icons.blank,items:[])
+            strangers = Task { try? await brain.reply(rules:GoalMove.unknowns,prompt:request,screen:blank) }
+        }
+        /// The question for the owner about someone or something only they know, if there is one.
+        func stranger() async -> Outcome? {
+            guard let asked = strangers else { return nil }
+            strangers = nil
+            if let text = await asked.value, let first = GoalMove.questions(text,in:turn.request).first(where:{ question in
                 // An app on this iPhone is never a stranger.
                 !InstalledApps.current().contains { $0.name.plain == question.words.plain }
             }) {
@@ -323,7 +338,7 @@ extension GlideLive {
                 remembering = first.words
                 return .stopped(.help,first.question)
             }
-            try Task.checkCancellation()
+            return nil
         }
         turn.request = Owner.fill(turn.request)
 
@@ -343,10 +358,14 @@ extension GlideLive {
                 if let front { _ = await launch(front,model) } else { _ = await send(["type":"computer.press","key":"home"],model) }
                 _ = try await arrived(model)
             }
-            var seen = try await wholeLook(model)
-            for _ in 0..<4 where (seen?.items.count ?? 0) < 3 {
-                try await Task.sleep(for:.milliseconds(600))
-                seen = try await wholeLook(model)
+            let began = Date()
+            // After a scroll or typing, what Opalo’s window hides was just in view, so there’s no need to look under it.
+            var seen = isSamePage ? try await look(model,[],live:true) : try await wholeLook(model)
+            isSamePage = false
+            // So little on a page usually means it’s still loading.
+            for _ in 0..<4 where (seen?.items.count ?? 0) < 6 {
+                try await Task.sleep(for:.milliseconds(400))
+                seen = try await look(model,[])
             }
             guard var screen = seen else { return .stopped(.help,"I couldn’t see an updated screen.") }
             if SignIn.isShown(screen) {
@@ -356,6 +375,7 @@ extension GlideLive {
                 turn.taken.append("the owner signed in")
                 continue
             }
+            let looked = Date()
             screen = await naming(icons:screen,brain)
             let useless = Set(screen.items.indices.filter { index in dead.contains { $0.text == screen.items[index].text && abs($0.center.x-screen.items[index].center.x) < 0.03 && abs($0.center.y-screen.items[index].center.y) < 0.03 } })
             // Below the clock, which changes by itself.
@@ -387,7 +407,10 @@ extension GlideLive {
                 move.why = "You said yes."
             } else {
                 if round == 1 { tell(.progress,"Looking at the screen",next:"choose the first step") }
+                let named = Date()
                 let text = try await brain.reply(rules:GoalMove.rules,prompt:state,screen:screen)
+                SessionTrace.add(String(format:"   time: look %.1f, icons %.1f, model %.1f",looked.timeIntervalSince(began),named.timeIntervalSince(looked),Date().timeIntervalSince(named)))
+                if let question = await stranger() { return question }
                 do { move = try GoalMove.parse(text,on:screen); mistakes = 0 }
                 catch {
                     mistakes += 1
@@ -464,12 +487,20 @@ extension GlideLive {
             case .read(let title):
                 try await settle(model,seconds:30)
                 // The pictures are looked at while the rest of the page is read, so this adds no wait.
-                var looks = [Task<Journey.Seen?,Never>]()
+                var looks = [Task<Journey.Seen?,Never>](), known = [Journey.Seen]()
                 let wanted = Journey.asks(turn.request)
                 defer { looks.forEach { $0.cancel() } }
                 let text = try await readPage(model) { page in
-                    guard wanted, looks.count < 3 else { return }
-                    looks.append(Task { await brain.seen(page,about:move.why) })
+                    guard wanted else { return false }
+                    // What decides a comparison is near the top. Further down are reviews and adverts.
+                    if Journey.Seen.first(known)?.isComplete == true { return looks.count > 2 }
+                    guard looks.count < 5 else { return false }
+                    looks.append(Task { 
+                        var seen = await brain.seen(page,about:move.why)
+                        // Without leave to send pictures, this iPhone looks for itself.
+                        if seen == nil { seen = await Journey.look(at:page.image,text:page.items.map(\.text).joined(separator:"\n"),wanted:title) }
+                        if let seen { known.append(seen) }; return seen })
+                    return false
                 }
                 if text.count < 40 { went(move,.failed,"no text found on this page") }
                 else if let kept = turn.notes.first(where:{ Self.samePage($0.text,text) }) { went(move,.unchanged,"already kept as “\(kept.title)”, so reading it again adds nothing") }
@@ -580,7 +611,8 @@ extension GlideLive {
                     try await Task.sleep(for:.milliseconds(350))
                     done = await submitSearch(model)
                 }
-                try await Task.sleep(for:.milliseconds(500))
+                switch step { case .scroll: isSamePage = true; case .type: isSamePage = !move.enter; default: break }
+                try await Task.sleep(for:.milliseconds(isSamePage ? 150 : 400))
                 var words = ""
                 if case .type(let text) = step, !move.enter { words = text }
                 try await report(move,done,from:screen,typed:words,model,went)
@@ -612,6 +644,7 @@ extension GlideLive {
             try await Task.sleep(for:.milliseconds(700))
         }
         went(move,.unchanged,words.isEmpty ? Self.unchanged : "the text isn’t showing. That may not be a text field")
+        if !words.isEmpty { canPaste = false }
     }
 
     /// Puts the cursor in a field and empties it, so typing replaces what it held.
@@ -635,10 +668,10 @@ extension GlideLive {
 
     /// The whole page, with the part under Opalo’s own window filled in from a second look.
     func wholeLook(_ model: ProbeModel) async throws -> ScreenView? {
-        guard let first = try await look(model,[]) else { return nil }
+        guard let first = try await look(model,[],live:true) else { return nil }
         guard floating.isShowing, !first.covered.isNull else { return first }
         if let under, under.area == first.covered || under.area.intersection(first.covered).height > first.covered.height*0.8, !Self.changed(under.page,first) { return first.filled(by:under.view,in:first.covered) }
-        guard await moveWindow(from:first.covered,model), let second = try await look(model,[]), !second.covered.isNull, !second.covered.intersects(first.covered) else { under = nil; return first }
+        guard await moveWindow(from:first.covered,model), let second = try await look(model,[],live:true), !second.covered.isNull, !second.covered.intersects(first.covered) else { under = nil; return first }
         under = (second.covered,second,first)
         return second.filled(by:first,in:second.covered)
     }
@@ -651,34 +684,34 @@ extension GlideLive {
     }
 
     func moveWindow(from place: CGRect, _ model: ProbeModel) async -> Bool {
-        guard await send(["type":"computer.drag","button":"left","from":cursor.pixel(place.midX,place.midY),
-            "to":cursor.pixel(place.midX,place.midY > 0.5 ? 0.18 : 0.8)],model) else { return false }
-        try? await Task.sleep(for:.milliseconds(700))
-        return true
+        await slideWindow(CGPoint(x:place.midX,y:place.midY),CGPoint(x:place.midX,y:place.midY > 0.5 ? 0.18 : 0.8),model)
     }
 
     /// Keeps the open page, from its start down to its end.
-    private func readPage(_ model: ProbeModel, each: (ScreenView) -> Void = { _ in }) async throws -> String {
+    private func readPage(_ model: ProbeModel, each: (ScreenView) -> Bool = { _ in false }) async throws -> String {
         // A long answer often opens at its end.
-        for _ in 0..<5 { guard try await scrolled(down:false,model) else { break } }
+        var page = try await look(model,[],live:true)
+        for _ in 0..<5 { guard let now = page, let up = try await scrolled(down:false,from:now,model) else { break }; page = up }
         var lines = [String](), seen = Set<String>()
         for _ in 0..<12 {
-            guard let screen = try await look(model,[]) else { break }
-            each(screen)
+            guard let screen = page else { break }
+            let isEnough = each(screen)
             for item in screen.items where seen.insert(item.text.plain).inserted { lines.append(item.text) }
-            guard try await scrolled(down:true,model) else { break }
+            guard !isEnough, let next = try await scrolled(down:true,from:screen,model) else { break }
+            page = next
         }
         return lines.joined(separator:"\n")
     }
 
-    /// Scrolls once. False when there’s nothing further that way.
-    private func scrolled(down: Bool, _ model: ProbeModel) async throws -> Bool {
-        for _ in 0..<2 {
-            guard let before = try await look(model,[]), await perform(.scroll(down:down),on:before,model) else { return false }
-            try await Task.sleep(for:.milliseconds(450))
-            if let after = try await look(model,[]), Self.changed(before,after) { return true }
+    /// Scrolls once and returns what shows then. Nil when there’s nothing further that way.
+    private func scrolled(down: Bool, from before: ScreenView, _ model: ProbeModel) async throws -> ScreenView? {
+        for attempt in 0..<2 {
+            guard await perform(.scroll(down:down),on:before,model) else { return nil }
+            // The swipe already waits for a new picture. A page that didn’t move gets a little longer.
+            try await Task.sleep(for:.milliseconds(attempt == 0 ? 150 : 450))
+            if let after = try await look(model,[],live:true), Self.changed(before,after) { return after }
         }
-        return false
+        return nil
     }
 
     /// What pressing this leads to, decided on its own, without the plan that wants to press it.

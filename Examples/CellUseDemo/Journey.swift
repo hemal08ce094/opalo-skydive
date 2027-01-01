@@ -1,5 +1,6 @@
 // Copyright © 2026 Hemal Modi. All rights reserved.
 
+import CoreGraphics
 import Foundation
 import FoundationModels
 
@@ -12,6 +13,7 @@ struct Journey: Equatable, Sendable {
     /// currency sign, and runs small raised cents into the price.
     struct Seen: Equatable, Sendable {
         var name = "", price = "", rating = ""
+        var isComplete: Bool { !name.isEmpty && !price.isEmpty && !rating.isEmpty }
 
         init?(_ reply: String) {
             guard let open = reply.firstIndex(of:"{"), let close = reply.lastIndex(of:"}"), open < close,
@@ -21,6 +23,23 @@ struct Journey: Equatable, Sendable {
                 return value.trimmingCharacters(in:.whitespacesAndNewlines)
             }
             name = words("name"); price = words("price"); rating = words("rating")
+        }
+
+        init(name: String, price: String, rating: String) { (self.name,self.price,self.rating) = (name,price,rating) }
+
+        /// For a small model, which also reads adverts and misses digits. Kept only if it names the
+        /// wanted thing, with a price whose digits text recognition saw too. Nil if it’s about something else.
+        func checked(wanted: String, text: String) -> Seen? {
+            let words = Set(wanted.plain.split(separator:" ").map(String.init).filter { $0.count > 2 }), named = Set(name.plain.split(separator:" ").map(String.init))
+            // Half the words, and every word with a number in it, or another model of the same make passes.
+            guard !words.isEmpty, words.intersection(named).count*2 >= words.count,
+                  words.filter({ $0.contains(where:\.isNumber) }).isSubset(of:named) else { return nil }
+            var sure = self
+            let sum = price.prefixMatch(of:/[^0-9]{0,4}[0-9][0-9,]*(?:\.[0-9]{1,2})?/).map { String($0.output) } ?? ""
+            let whole = sum.split(separator:".").first.map { $0.filter(\.isNumber) } ?? ""
+            sure.price = whole.count > 1 && text.filter({ $0 != "," }).contains(whole) ? sum : ""
+            if !text.contains(rating) || Double(rating).map({ $0 > 5 }) ?? true { sure.rating = "" }
+            return sure
         }
 
         /// The first screen that shows something wins, since a page starts with what it’s about.
@@ -216,6 +235,23 @@ struct Journey: Equatable, Sendable {
         return kept.trimmingCharacters(in:CharacterSet(charactersIn:"."))
     }
     private static func number(_ text: String) -> Double? { Double(plainNumber(text)) }
+}
+
+extension Journey {
+    /// Looks at one screen of a page on this iPhone. The picture goes nowhere.
+    static func look(at image: CGImage, text: String, wanted: String) async -> Seen? {
+        guard SystemLanguageModel.default.isAvailable else { return nil }
+        // Not told what’s wanted, because it then claims to see it.
+        let session = LanguageModelSession(instructions:"The picture is one screen of a page in a phone app. Say what it shows about the one main thing the page is for. Ignore adverts, sponsored items and other products.")
+        guard let shown = try? await session.respond(generating:Shown.self,options:GenerationOptions(samplingMode:.greedy),prompt:{ "What does this screen show?"; Attachment(image) }).content else { return nil }
+        return Seen(name:shown.name,price:shown.price,rating:shown.rating).checked(wanted:wanted,text:text)
+    }
+}
+
+@Generable private struct Shown {
+    @Guide(description:"What the main thing is called, at most 5 words. Empty if not shown") var name: String
+    @Guide(description:"The price to pay now with its currency sign, a comma between thousands and a point before the cents. Small raised digits are the cents. Not the crossed-out price. Empty if not shown") var price: String
+    @Guide(description:"Its star rating as a number. Empty if not shown") var rating: String
 }
 
 @Generable private struct Facts {

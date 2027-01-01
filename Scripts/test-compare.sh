@@ -16,6 +16,11 @@ check(page.components(separatedBy:"<section>").count == 3,"sections")
 check(page.contains("<b>Lowest</b>") && page.contains("Not shown") && !page.contains("Rating"),"rows")
 let seen = Journey.Seen.first([Journey.Seen("{\"name\":\"Lamp\",\"price\":\"\",\"rating\":4.4}")!,Journey.Seen("so: {\"name\":\"Other\",\"price\":\"₹1,299.00\",\"rating\":\"3\"}")!])!
 check(seen.name == "Lamp" && seen.price == "₹1,299.00" && seen.rating == "4.4" && Journey.Seen("none") == nil,"seen")
+// A small model’s reading needs the right name and digits that text recognition saw too.
+let small = Journey.Seen(name:"Desk lamp",price:"₹1,299.00, ₹2,330.00",rating:"4.4")
+check(small.checked(wanted:"Desk lamp",text:"4.4\n·1,29900")?.price == "₹1,299.00" && small.checked(wanted:"Desk lamp",text:"4.4\n·1,39900")?.price == "","small price")
+check(Journey.Seen(name:"Sonny wireless headphones",price:"₹4,490.00",rating:"4.4").checked(wanted:"Bose QuietComfort Ultra headphones",text:"4,49000") == nil,"advert used")
+check(Journey.Seen(name:"Sony wireless headphones",price:"₹4,490.00",rating:"4.4").checked(wanted:"Sony WH-1000XM5 headphones",text:"4,49000") == nil,"other model used")
 // Rupees as they are really read: no sign, and the raised cents joined on.
 let question = "Which of these lamps is better value?", first = "Desk lamp, warm light\n4.4\n·1,29900\nFree delivery", second = "Floor lamp, tall\n4.1\n22,499.00\nFree delivery"
 let blind = try await Journey.compared(question,[.init(title:"Desk lamp",text:first),.init(title:"Floor lamp",text:second)])

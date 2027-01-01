@@ -200,7 +200,7 @@ private final class Events: NSObject, RTCDataChannelDelegate {
     private var failure: GlideReport.End = .connectionFailed
     private var origin = 0.0
     private var frameTime = Date.distantPast
-    private var lastAction = Date.distantPast
+    private(set) var lastAction = Date.distantPast
     private var checking = false
     private var generation = UUID()
     private var device: DeviceSession?
@@ -208,7 +208,7 @@ private final class Events: NSObject, RTCDataChannelDelegate {
     @ObservationIgnored let launcher = PairedLauncher()
     private var failedLaunches = Set<QuickLaunch>()
     private var leftApp = false
-    private var shareAfter = Date.distantFuture
+    private(set) var shareAfter = Date.distantFuture
 
     private(set) var paused = false
     private(set) var failedInputs = 0
@@ -220,6 +220,8 @@ private final class Events: NSObject, RTCDataChannelDelegate {
     private var contactStart = 0.0
     private var lastMovement = 0.0
     private var touching = false
+    /// Off for the rest of a request once an app didn’t take pasted words.
+    var canPaste = true
     /// A tap, swipe or key is on its way. Releasing everything now would break it and end the connection.
     private var delivering = false
 
@@ -830,6 +832,22 @@ private final class Events: NSObject, RTCDataChannelDelegate {
             send:{ try await device.command(CellUseRuntime.nativeCommand($0,width:Int(self.originalSize.width),height:Int(self.originalSize.height))) })
     }
 
+    /// Slides Opalo’s own window aside. Nothing in the app changes, so this doesn’t wait for its page to hold still.
+    func slideWindow(_ from: CGPoint, _ to: CGPoint, _ model: ProbeModel) async -> Bool {
+        // The window glides on after the finger lifts.
+        await quickDrag(from,to,rest:0.4,model)
+    }
+
+    /// A swipe that leaves looking to the caller. The finger stops before it lifts, so a page stays where it’s put.
+    func quickDrag(_ from: CGPoint, _ to: CGPoint, rest: Double, _ model: ProbeModel) async -> Bool {
+        guard searchable(model), !touching, !delivering, let device else { return false }
+        delivering = true
+        defer { delivering = false }
+        do { try await drag(from,to,device,model) } catch { return false }
+        lastAction = Date().addingTimeInterval(rest)
+        return true
+    }
+
     /// The full-size screen, without Opalo’s own window if that can be moved out of the way.
     private func takePicture(_ device: DeviceSession, _ model: ProbeModel) async throws {
         ScreenPicture.shared.forget()
@@ -871,6 +889,20 @@ private final class Events: NSObject, RTCDataChannelDelegate {
             try? await device?.command(.releaseAllInput)
             return false
         }
+    }
+
+    /// Long words go in at once from the clipboard. Key by key, a note of 600 letters takes over half a minute.
+    func paste(_ text: String, _ model: ProbeModel) async -> Bool {
+        guard searchable(model), let device else { return false }
+        let before = UIPasteboard.general.changeCount
+        UIPasteboard.general.setItems([["public.utf8-plain-text":text]],options:[.localOnly:true,.expirationDate:Date().addingTimeInterval(60)])
+        guard UIPasteboard.general.changeCount != before else { return false }
+        delivering = true
+        defer { delivering = false }
+        do { try await device.command(.keyTap(.character("v"),modifiers:.command)) } catch { return false }
+        try? await Task.sleep(for:.milliseconds(250))
+        lastAction = Date()
+        return true
     }
 
     /// Closes Siri’s answer, which stays over other apps and catches swipes.
