@@ -113,7 +113,12 @@ th:nth-child(2),td:nth-child(2){background:var(--ink);color:var(--bone);border-c
 .faq details[open] summary::after{content:"\2212"}
 .faq details p{padding-bottom:12px}
 
-footer .wrap{padding-top:72px;padding-bottom:max(56px,env(safe-area-inset-bottom))}
+/* The dark edge keeps the button visible on the bone sections. */
+.join{position:fixed;z-index:4;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));min-height:60px;padding:0 22px;border:2px solid #000;box-shadow:0 6px 20px #0005;text-align:center}
+.join:hover{border-color:#000}
+.join small{display:block;font-size:.8125rem;font-weight:500}
+.join:focus-visible{outline-color:#fff;box-shadow:0 0 0 7px #000}
+footer .wrap{padding-top:72px;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 footer p{color:var(--quiet);font-size:.9375rem;margin:28px 0 0}
 
 @media(max-width:1080px){.links{display:none}.bar>.btn{display:none}.menu{display:block}}
@@ -142,4 +147,5 @@ footer p{color:var(--quiet);font-size:.9375rem;margin:28px 0 0}
 }
 @media(max-width:700px){.walk{grid-auto-columns:min(70vw,290px)}}
 @media(max-width:480px){.actions .btn{width:100%}.stone-view{display:block}.stone-view img{width:290px;margin:-20px auto}.stone-view p{min-height:6.5em}}
+@media print{.join{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn:active{transform:none}}
