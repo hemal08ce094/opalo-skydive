@@ -378,7 +378,7 @@ extension GlideLive {
             await clear(field,model)
             let before = try await look(model,[],live:true) ?? screen
             let done = await pasteCopied(model)
-            if done { typed = "the text that was copied"; unused = ""; isHolding = false }
+            if done { typed = "the text that was copied"; unused = ""; isHolding = false; canPaste = missed < 2 }
             try await Task.sleep(for:.milliseconds(400))
             try await report(move,done,from:before,typed:"",model,went)
         }
@@ -703,10 +703,11 @@ extension GlideLive {
                 try await Task.sleep(for:.milliseconds(isSamePage ? 150 : 400))
                 if done, case .tap = step, copies != clipboard {
                     if isHolding {
-                        (isHolding,copied) = (false,nil)
+                        (isHolding,copied,canPaste) = (false,nil,missed < 2)
                         went(move,.failed,"this copied something else, so the text you copied before is gone. Go back to it and copy it again. Then use paste with the text field’s number, without selecting or clearing anything")
                     } else {
-                        (isHolding,copied,unused) = (true,copies,"The text you copied")
+                        // Long text is typed with the clipboard, which would replace what was copied.
+                        (isHolding,copied,unused,canPaste) = (true,copies,"The text you copied",false)
                         went(move,.worked,"copied. Now open the page where it belongs and use paste with the text field’s number. Paste replaces what the field holds, so don’t tap, select or clear it first")
                     }
                     continue
@@ -743,7 +744,7 @@ extension GlideLive {
         }
         went(move,.unchanged,words.isEmpty ? Self.unchanged : "the text isn’t showing. That may not be a text field")
         // Once can be a tap that missed the field. Twice, the app doesn’t take pasted words.
-        if !words.isEmpty { missed += 1; canPaste = missed < 2 }
+        if !words.isEmpty { missed += 1; canPaste = canPaste && missed < 2 }
     }
 
     /// Puts the cursor in a field and empties it, so typing replaces what it held.
