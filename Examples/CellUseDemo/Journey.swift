@@ -12,7 +12,7 @@ struct Journey: Equatable, Sendable {
     /// What a model that can look at pictures saw on a page. Text recognition can’t read every
     /// currency sign, and runs small raised cents into the price.
     struct Seen: Equatable, Sendable {
-        var name = "", price = "", rating = ""
+        var name = "", price = "", rating = "", about = ""
         var isComplete: Bool { !name.isEmpty && !price.isEmpty && !rating.isEmpty }
 
         init?(_ reply: String) {
@@ -22,7 +22,7 @@ struct Journey: Equatable, Sendable {
                 let value = (found[key] as? String) ?? (found[key] as? NSNumber)?.stringValue ?? ""
                 return value.trimmingCharacters(in:.whitespacesAndNewlines)
             }
-            name = words("name"); price = words("price"); rating = words("rating")
+            name = words("name"); price = words("price"); rating = words("rating"); about = words("about")
         }
 
         init(name: String, price: String, rating: String) { (self.name,self.price,self.rating) = (name,price,rating) }
@@ -52,6 +52,7 @@ struct Journey: Equatable, Sendable {
                 if seen.name.isEmpty { seen.name = next.name }
                 if seen.price.isEmpty { seen.price = next.price }
                 if seen.rating.isEmpty { seen.rating = next.rating }
+                if seen.about.isEmpty { seen.about = next.about }
             }
             return seen
         }
@@ -152,13 +153,15 @@ struct Journey: Equatable, Sendable {
     static func compared(_ question: String, _ notes: [Note]) async throws -> (text: String, found: [Finding]) {
         var found = [Finding]()
         var facts = [String](), prices = [(String,Double,String)](), ratings = [(String,Double)]()
+        // Everything needed was seen on the pages, so nothing has to be worded by a model, which is slow and can contradict the numbers.
+        if notes.count > 1, compares(question), notes.allSatisfy({ $0.seen?.isComplete == true }), let plain = settled(notes) { return plain }
         for note in notes {
             let subject = note.seen.map(\.name) ?? ""
             let session = LanguageModelSession(instructions:"""
             Pull out the facts from this screen text that help answer the owner’s question.
             Copy numbers exactly as written. Leave out menus, buttons and adverts. Leave a field empty if the text doesn’t say.
             """)
-            let fact = try await session.respond(to:"Question: \(question)\n\nThis page is about: \(subject.isEmpty ? note.title : subject). Anything else on it is an advert.\nScreen text:\n\(note.text.prefix(5000))",
+            let fact = try await session.respond(to:"Question: \(question)\n\nThis page is about: \(subject.isEmpty ? note.title : subject). Anything else on it is an advert.\nScreen text:\n\(note.text.prefix(note.seen == nil ? 5000 : 2500))",
                 generating:Facts.self,options:GenerationOptions(samplingMode:.greedy,maximumResponseTokens:300)).content
             // A page kept without a name of its own gets one from what’s on it.
             let name = note.seen.map(\.name) ?? fact.name
@@ -208,6 +211,35 @@ struct Journey: Equatable, Sendable {
             options:GenerationOptions(samplingMode:.greedy,maximumResponseTokens:220)).content
         // The checked result comes first, so it stands even if the wording after it is poor.
         return ((checked + [text]).joined(separator:" "),found)
+    }
+
+    /// Sets prices and ratings against each other without a model. Nil if they can’t be compared.
+    static func settled(_ notes: [Note]) -> (text: String, found: [Finding])? {
+        var found = [Finding](), prices = [Double](), ratings = [Double](), signs = Set<String>()
+        for note in notes {
+            guard let seen = note.seen, let price = number(seen.price), let rating = number(seen.rating), rating <= 10 else { return nil }
+            signs.insert(seen.price.filter { $0.isLetter || "$€£₹".contains($0) }.uppercased())
+            var title = note.title.plain == "page" ? seen.name : note.title
+            if found.contains(where:{ $0.title == title }) { title += " (\(found.count+1))" }
+            found.append(Finding(title:title,price:seen.price,rating:plainNumber(seen.rating),about:isCopied(seen.about,from:note.text) ? seen.about : ""))
+            prices.append(price); ratings.append(rating)
+        }
+        guard signs.count == 1, let sign = signs.first, let low = prices.min(), let high = ratings.max() else { return nil }
+        let cheap = prices.indices.filter { prices[$0] == low }, liked = ratings.indices.filter { ratings[$0] == high }
+        var said = [String]()
+        if cheap.count == 1 {
+            found[cheap[0]].isCheaper = true
+            let next = prices.filter { $0 > low }.min()!-low
+            said.append("Cheapest: \(found[cheap[0]].title), by \(sign)\(sign.first?.isLetter == true ? " " : "")\(next.formatted(.number.locale(Locale(identifier:"en_US")).precision(.fractionLength(0...2)))).")
+        } else { said.append("The lowest price is the same for \(cheap.map { found[$0].title }.formatted(.list(type:.and))).") }
+        if liked.count == 1 {
+            found[liked[0]].isHigherRated = true
+            said.append("Highest rated: \(found[liked[0]].title), with \(found[liked[0]].rating).")
+        } else { said.append("The top rating is the same for \(liked.map { found[$0].title }.formatted(.list(type:.and))).") }
+        let both = cheap.filter(liked.contains)
+        if both.count == 1 { said.append("On price and rating, \(found[both[0]].title) is the better value.") }
+        else if both.isEmpty { said.append("It comes down to whether price or rating matters more to you.") }
+        return (said.joined(separator:" "),found)
     }
 
     /// Words to type somewhere else, made only from the pages kept.
