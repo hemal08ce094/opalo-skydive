@@ -7,16 +7,47 @@ import FoundationModels
 /// answered: “compare the quotation in Gmail with the one in Mail”.
 struct Journey: Equatable, Sendable {
     struct Stop: Equatable, Sendable { let app: InstalledApp, search: String, place: Int }
-    struct Note: Sendable { let title: String, text: String }
+    struct Note: Sendable { let title: String, text: String; var seen: Seen? = nil }
+    /// What a model that can look at pictures saw on a page. Text recognition can’t read every
+    /// currency sign, and runs small raised cents into the price.
+    struct Seen: Equatable, Sendable {
+        var name = "", price = "", rating = ""
+
+        init?(_ reply: String) {
+            guard let open = reply.firstIndex(of:"{"), let close = reply.lastIndex(of:"}"), open < close,
+                  let found = try? JSONSerialization.jsonObject(with:Data(reply[open...close].utf8)) as? [String:Any] else { return nil }
+            func words(_ key: String) -> String {
+                let value = (found[key] as? String) ?? (found[key] as? NSNumber)?.stringValue ?? ""
+                return value.trimmingCharacters(in:.whitespacesAndNewlines)
+            }
+            name = words("name"); price = words("price"); rating = words("rating")
+        }
+
+        /// The first screen that shows something wins, since a page starts with what it’s about.
+        static func first(_ screens: [Seen]) -> Seen? {
+            guard var seen = screens.first else { return nil }
+            for next in screens.dropFirst() {
+                if seen.name.isEmpty { seen.name = next.name }
+                if seen.price.isEmpty { seen.price = next.price }
+                if seen.rating.isEmpty { seen.rating = next.rating }
+            }
+            return seen
+        }
+    }
     let stops: [Stop]
     let question: String
 
     private static let signs = ["compare","comparison","difference","differences","better","best","cheaper","cheapest","versus","vs","summarise","summarize","summary",
         "which one","which is","find out","work out","how much did","how much is","total","add up","check whether","check if","tell me what","tell me about","tell me which"]
 
-    static func applies(_ request: String, _ apps: [InstalledApp]) -> Bool {
+    /// The owner wants an answer worked out from what’s read.
+    static func asks(_ request: String) -> Bool {
         let said = request.plain
-        return signs.contains { said.hasWords(of:$0) } && !mentioned(request,apps).isEmpty
+        return signs.contains { said.hasWords(of:$0) }
+    }
+
+    static func applies(_ request: String, _ apps: [InstalledApp]) -> Bool {
+        asks(request) && !mentioned(request,apps).isEmpty
     }
 
     /// Installed apps named in the request, in the order they were said. “In Gmail”
@@ -94,23 +125,27 @@ struct Journey: Equatable, Sendable {
         var found = [Finding]()
         var facts = [String](), prices = [(String,Double,String)](), ratings = [(String,Double)]()
         for note in notes {
+            let subject = note.seen.map(\.name) ?? ""
             let session = LanguageModelSession(instructions:"""
             Pull out the facts from this screen text that help answer the owner’s question.
             Copy numbers exactly as written. Leave out menus, buttons and adverts. Leave a field empty if the text doesn’t say.
             """)
-            let fact = try await session.respond(to:"Question: \(question)\n\nScreen text from \(note.title):\n\(note.text.prefix(5000))",
+            let fact = try await session.respond(to:"Question: \(question)\n\nThis page is about: \(subject.isEmpty ? note.title : subject). Anything else on it is an advert.\nScreen text:\n\(note.text.prefix(5000))",
                 generating:Facts.self,options:GenerationOptions(samplingMode:.greedy,maximumResponseTokens:300)).content
             // A page kept without a name of its own gets one from what’s on it.
-            var title = note.title.plain == "page" && !fact.name.isEmpty ? fact.name : note.title
+            let name = note.seen.map(\.name) ?? fact.name
+            var title = note.title.plain == "page" && !name.isEmpty ? name : note.title
             if found.contains(where:{ $0.title == title }) { title += " (\(found.count+1))" }
-            facts.append("\(title): \(fact.summary)" + (fact.price.isEmpty ? "" : " Total price \(fact.price).") + (fact.rating.isEmpty ? "" : " Rating \(fact.rating)."))
             var item = Finding(title:title,about:isCopied(fact.summary,from:note.text) ? fact.summary : "")
             // A number the model gives must really be in the text.
-            if let value = number(fact.price), note.text.filter({ $0 != "," }).contains(plainNumber(fact.price)) {
-                item.price = fact.price
-                prices.append((title,value,fact.price.filter { $0.isLetter || "$€£₹".contains($0) }))
+            let price = note.seen?.price ?? (isPriced(fact.price,in:note.text) ? fact.price : "")
+            if let value = number(price) {
+                item.price = price
+                prices.append((title,value,price.filter { $0.isLetter || "$€£₹".contains($0) }))
             }
-            if let value = number(fact.rating), value <= 10, note.text.contains(plainNumber(fact.rating)) { item.rating = fact.rating; ratings.append((title,value)) }
+            let rating = note.seen?.rating ?? (note.text.contains(plainNumber(fact.rating)) ? fact.rating : "")
+            if let value = number(rating), value <= 10 { item.rating = plainNumber(rating); ratings.append((title,value)) }
+            facts.append("\(title): \(item.about)" + (item.price.isEmpty ? "" : " Total price \(item.price).") + (item.rating.isEmpty ? "" : " Rating \(item.rating)."))
             found.append(item)
         }
         var checked = [String]()
@@ -131,10 +166,15 @@ struct Journey: Equatable, Sendable {
             return (missing.isEmpty ? "The prices are in different currencies, so I can’t say which is cheaper. \(known)."
                 : "I couldn’t find a price in \(missing.formatted(.list(type:.and))), so I can’t say which is cheaper. \(known).",found)
         }
+        // The same when no price was read at all and the question turns on money.
+        let asked = question.plain
+        if notes.count > 1, prices.isEmpty, ["cheaper","cheapest","value","price","prices","cost","costs","expensive"].contains(where:{ asked.hasWords(of:$0) }) {
+            return ((["I couldn’t read the prices, so I can’t say which is better on price."] + checked).joined(separator:" "),found)
+        }
         let session = LanguageModelSession(instructions:"""
         Answer the owner’s question using only the facts given. Plain text, no headings, no lists, no markdown.
         For a comparison: one short sentence with the key facts for each, then which is better and the trade-off.
-        The checked results are correct. Never contradict them. If they say something is the same, don’t call either one better. Don’t mention a fact that isn’t given. At most 70 words.
+        The checked results are correct. Never contradict them. If they say something is the same, don’t call either one better. Don’t mention a fact that isn’t given. If the question is about value or cost and no price is given, say the prices couldn’t be read and name no winner. At most 70 words.
         """)
         let text = try await session.respond(to:"Facts:\n\(facts.joined(separator:"\n"))\n\nChecked results: \(checked.isEmpty ? "none" : checked.joined(separator:" "))\n\nQuestion: \(question)",
             options:GenerationOptions(samplingMode:.greedy,maximumResponseTokens:220)).content
@@ -155,6 +195,14 @@ struct Journey: Equatable, Sendable {
         return TypedText.plain(text)
     }
 
+    /// The price must be in the text together with its currency. A misread currency sign turns
+    /// into a stray digit, so a number on its own can be wrong.
+    private static func isPriced(_ price: String, in page: String) -> Bool {
+        let (sum,page) = (plainNumber(price),page.filter { $0 != "," && !$0.isWhitespace }.uppercased())
+        let sign = price.filter { $0.isLetter || "$€£₹".contains($0) }.uppercased()
+        return !sum.isEmpty && !sign.isEmpty && (page.contains(sign+sum) || page.contains(sum+sign))
+    }
+
     /// Every number in these words must really be on the page.
     private static func isCopied(_ words: String, from page: String) -> Bool {
         let page = page.filter { $0 != "," }
@@ -172,5 +220,5 @@ struct Journey: Equatable, Sendable {
     @Guide(description:"The name of the thing this page is about, at most 5 words") var name: String
     @Guide(description:"The final total price with its currency, like AED 1,200. Empty if none") var price: String
     @Guide(description:"The star rating, like 4.7. Empty if none") var rating: String
-    @Guide(description:"Who it is from and the other useful facts, such as time needed, dates, terms and warranty, in under 40 words") var summary: String
+    @Guide(description:"Who it is from and the other useful facts, such as time needed, dates, terms and warranty, in under 40 words. Never the price or the rating") var summary: String
 }
