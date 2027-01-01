@@ -254,7 +254,13 @@ struct Journey: Equatable, Sendable {
         let text = try await session.respond(to:"Write: \(what)\nThe owner’s whole request: \(request)\n\nPages:\n\(pages)",
             options:GenerationOptions(samplingMode:.greedy,maximumResponseTokens:700)).content
         // Return could send it early, and the keyboard bridge types plain characters only.
-        return TypedText.plain(text)
+        return TypedText.plain(unlabelled(text,what))
+    }
+
+    /// Takes off a repeat of the instruction, such as “The note from ChatGPT:”.
+    static func unlabelled(_ text: String, _ what: String) -> String {
+        guard let colon = text.firstIndex(of:":"), !what.plain.isEmpty, String(text[..<colon]).plain == what.plain else { return text }
+        return text[text.index(after:colon)...].trimmingCharacters(in:.whitespacesAndNewlines)
     }
 
     /// The price must be in the text together with its currency. A misread currency sign turns

@@ -31,6 +31,7 @@ func lamp(_ name: String, _ price: String, _ rating: String) -> Journey.Note { .
 let split = Journey.settled([lamp("A","AED 90","4.1"),lamp("B","AED 120.50","4.8")])!
 check(split.text == "Cheapest: A, by AED 30.5. Highest rated: B, with 4.8. It comes down to whether price or rating matters more to you." && split.found.map(\.isHigherRated) == [false,true],"split")
 check(Journey.settled([lamp("A","$90","4.1"),lamp("B","€90","4.1")]) == nil && Journey.settled([lamp("A","$90","4.1"),lamp("B","$90","4.1")])!.found.allSatisfy { !$0.isCheaper && !$0.isHigherRated },"same")
+check(Journey.unlabelled("The note from Page: Dear team, hello","the note from Page") == "Dear team, hello" && Journey.unlabelled("Dear team: hello","the note") == "Dear team: hello","label")
 if CommandLine.arguments.count > 1 {
     let many = (1...Int(CommandLine.arguments[2])!).map { Finding(title:"Place \($0)",price:"AED \(900+$0*10)",rating:"4.\($0)",about:"Delivery tomorrow. One year warranty.",isCheaper:$0 == 1) }
     try! ComparePage.html("Compare the headphones I saved","Place 1 is cheaper by 10.",many,.now).write(toFile:CommandLine.arguments[1],atomically:true,encoding:.utf8)
