@@ -219,6 +219,7 @@ struct GoalMove: Equatable {
     static let unknowns = """
     Someone gave their phone assistant a request. Find what only they can know and the assistant must ask before starting: which app, or which person or place, when they describe it without naming it.
     Ask about: an app they call theirs without its name ("my banking app"), a person described by relation or role ("my wife", "my boss", "the plumber"), a place or thing described by habit ("the usual place").
+    A name, such as Ana Lopez, is never asked about, and neither is the owner ("me", "my name", "about me") or anyone who is only written about. A draft that isn't sent needs no address.
     Don't ask about: anything named, any app that is named or obvious from its job (camera, settings, email, photos, calendar), what can be found on the phone by looking (a payment, a file, a message, a date, a price, "my card", "my last order"), or how to do it. If my card or account is mentioned and no banking app is named, the words are "my card" or "my account" and the question is which banking app to use.
     Reply with one JSON object and nothing else, words copied exactly from the request, question short and in the language of the request:
     {"ask":[{"words":"my wife","question":"What is your wife called in your contacts?"}]} or {"ask":[]}
