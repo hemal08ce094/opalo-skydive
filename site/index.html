@@ -36,13 +36,13 @@
 <header class="bar">
   <a class="brand" href="#top"><img src="assets/mark.png" width="36" height="36" alt="">Opalo</a>
   <nav class="links" aria-label="Main">
-    <a href="#examples">Examples</a><a href="#stone">The stone</a><a href="#models">Models</a><a href="#compare">Compare</a><a href="#setup">Set up</a><a href="#faq">Questions</a>
+    <a href="#examples">Examples</a><a href="#across">Across apps</a><a href="#stone">The stone</a><a href="#models">Models</a><a href="#compare">Compare</a><a href="#setup">Set up</a><a href="#faq">Questions</a>
   </nav>
   <a class="btn small" href="https://github.com/hemal08ce094/opalo-skydive">View on GitHub</a>
   <details class="menu">
     <summary>Menu</summary>
     <nav aria-label="Main, small screens">
-      <a href="#examples">Examples</a><a href="#stone">The stone</a><a href="#models">Models</a><a href="#compare">Compare</a><a href="#setup">Set up</a><a href="#faq">Questions</a><a href="https://github.com/hemal08ce094/opalo-skydive">View on GitHub</a>
+      <a href="#examples">Examples</a><a href="#across">Across apps</a><a href="#stone">The stone</a><a href="#models">Models</a><a href="#compare">Compare</a><a href="#setup">Set up</a><a href="#faq">Questions</a><a href="https://github.com/hemal08ce094/opalo-skydive">View on GitHub</a>
     </nav>
   </details>
 </header>
@@ -89,6 +89,24 @@
       </ul>
     </div>
     <img class="phone" id="example-screen" src="assets/screen-asks.webp" width="720" height="1565" loading="lazy" alt="Opalo has found the school fees receipt and asks whether to send it to Priya on WhatsApp.">
+  </div>
+</section>
+
+<section class="bone" id="across">
+  <div class="wrap">
+    <h2>One request, several apps</h2>
+    <p class="sub">Opalo reads what it needs in one app, keeps a note of it, and types it into the next. You say the whole thing once.</p>
+    <dl class="models asked">
+      <div><dt>“Compare two nights in Lisbon next weekend on Airbnb and Booking.com, then message the better one to Sam on WhatsApp.”</dt><dd><b>Airbnb, Booking.com, WhatsApp.</b> It runs the same search twice and notes each place’s name, price and rating. Then it picks one, writes the message from those notes and asks you before it taps Send.</dd></div>
+      <div><dt>“Open the restaurant I saved on Instagram, check its reviews on Google Maps and see what an Uber there costs.”</dt><dd><b>Instagram, Google Maps, Uber.</b> The restaurant’s name comes from the post and becomes the search in Google Maps. The address from Google Maps becomes the destination in Uber. It tells you the fare and leaves the booking to you.</dd></div>
+      <div><dt>“Find the Sony WH-1000XM5 on Amazon and eBay, and add both prices to my shopping page in Notion.”</dt><dd><b>Amazon, eBay, Notion.</b> It keeps the price, seller and delivery date from each listing, then types them into the Notion page you named. Nothing goes in a basket.</dd></div>
+      <div><dt>“Read the job I saved on LinkedIn, ask ChatGPT for a short cover note, and leave it as a draft in Gmail.”</dt><dd><b>LinkedIn, ChatGPT, Gmail.</b> The job post becomes part of the question to ChatGPT. The answer becomes the body of the email. It stops at the draft, so you can read it first.</dd></div>
+      <div><dt>“Take the last three songs I liked on Spotify and find a live version of each on YouTube.”</dt><dd><b>Spotify, YouTube.</b> It notes three titles and artists, then searches YouTube once for each. If one has no live version, it says so and carries on with the others.</dd></div>
+    </dl>
+    <h3>How the details travel</h3>
+    <p class="carry">Apps on an iPhone can’t see inside each other, and Opalo doesn’t need them to. It reads the words on screen, as you would, and writes down the names, prices and addresses the next app needs. If a step leads nowhere, it tries another way or tells you what’s missing.</p>
+    <p class="carry">It carries words and numbers. A photo or file can only move if the app has its own Share button for it.</p>
+    <p class="fine">These are examples of what to ask, not recordings of finished runs. Long requests need a capable model, such as OpenAI, Claude or Gemini with your own key. They can take minutes, and they can go wrong, so watch the screen.</p>
   </div>
 </section>
 
@@ -198,7 +216,7 @@ bash Scripts/build-macos.sh</code></pre><button type="button" class="btn small" 
   <div class="wrap">
     <a class="btn lime" href="https://testflight.apple.com/join/hw1AKsqD">Join the TestFlight beta</a>
     <p>Opalo: Skydive is by Hemal Modi, with parts by Juan Quenga used with permission. It is built on <a href="https://github.com/Raynan00/cell-use">cell-use</a> and <a href="https://github.com/hemal08ce094/opalo-skydive/blob/main/THIRD_PARTY_NOTICES.md">other projects</a>.</p>
-    <p>Opalo is independent. It has no connection to OpenAI, Apple or Freefall, and their names belong to them.</p>
+    <p>Opalo is independent. It has no connection to OpenAI, Apple, Freefall or the apps named on this page, and their names belong to them.</p>
   </div>
 </footer>
 <script src="page.js"></script>

@@ -76,6 +76,8 @@ a{color:inherit;text-underline-offset:.2em}
 .models dt{font-size:clamp(1.375rem,2.3vw,2rem);font-weight:700;letter-spacing:-.03em;line-height:1.1}
 .models dd{margin:0;max-width:56ch}
 
+.asked dt{font-size:clamp(1.25rem,1.7vw,1.5rem);line-height:1.25;letter-spacing:-.02em}
+.carry{max-width:62ch;margin:0 0 14px}
 .care-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(32px,7vw,120px);align-items:end}
 .care-grid p{font-size:1.125rem}
 .care-grid p:last-child{margin:0}

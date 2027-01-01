@@ -29,6 +29,29 @@ Opalo is a voice agent for iPhone. Say what you want done, and it opens apps, ta
 
 Both screens show made-up requests.
 
+## Requests across several apps
+
+Say the whole job once. Opalo reads what it needs in one app, keeps a note of it, and types it into the next.
+
+| You say | Apps | What moves between them |
+|---|---|---|
+| “Compare two nights in Lisbon next weekend on Airbnb and Booking.com, then message the better one to Sam on WhatsApp.” | Airbnb, Booking.com, WhatsApp | It runs the same search twice and notes each place’s name, price and rating. Then it picks one, writes the message from those notes and asks you before it taps Send. |
+| “Open the restaurant I saved on Instagram, check its reviews on Google Maps and see what an Uber there costs.” | Instagram, Google Maps, Uber | The restaurant’s name comes from the post and becomes the search in Google Maps. The address from Google Maps becomes the destination in Uber. It tells you the fare and leaves the booking to you. |
+| “Find the Sony WH-1000XM5 on Amazon and eBay, and add both prices to my shopping page in Notion.” | Amazon, eBay, Notion | It keeps the price, seller and delivery date from each listing, then types them into the Notion page you named. Nothing goes in a basket. |
+| “Read the job I saved on LinkedIn, ask ChatGPT for a short cover note, and leave it as a draft in Gmail.” | LinkedIn, ChatGPT, Gmail | The job post becomes part of the question to ChatGPT. The answer becomes the body of the email. It stops at the draft, so you can read it first. |
+| “Take the last three songs I liked on Spotify and find a live version of each on YouTube.” | Spotify, YouTube | It notes three titles and artists, then searches YouTube once for each. If one has no live version, it says so and carries on with the others. |
+
+**How the details travel.** Apps on an iPhone can’t see inside each other. Opalo reads the words on screen, as you would, and after every step it updates a short note of what’s finished, what’s left and what it learned. When an answer needs a whole page, it scrolls to the end and keeps the page until the request is done. If a step changes nothing, it tries another way or tells you what’s missing.
+
+**What to expect**
+
+- These are examples of what to ask, not recordings of finished runs. Long requests can take minutes, and they can go wrong, so watch the screen.
+- They need a capable model, such as OpenAI, Claude or Gemini with your own key. Apple’s on-device model is best for short requests.
+- With an API-key model, Opalo asks before it sends, pays or deletes, unless you turn on Autonomous Drive. Signing in is always yours to do.
+- It carries words and numbers. A photo or file can only move if the app has its own Share button for it.
+
+The apps named here belong to their owners, who have no connection to this project.
+
 ## Models
 
 Choose one in **Settings → Model**. Your choice decides what leaves the phone.
