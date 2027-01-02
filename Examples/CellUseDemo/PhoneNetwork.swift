@@ -22,25 +22,37 @@ import Observation
     }
 }
 
+/// The steps for starting without Wi-Fi, in order.
+enum AwayStep: Int, Comparable {
+    case start = 1, airplaneOn, airplaneOff
+    static func < (a: AwayStep, b: AwayStep) -> Bool { a.rawValue < b.rawValue }
+}
+
 /// Words for the wait between Start and a live session.
 enum StartWait {
-    case connecting, airplaneOn, airplaneOff
+    case connecting, airplaneOn, airplaneWait, airplaneOff
 
-    static func now(reached: Bool, slow: Bool, onlyMobile: Bool) -> StartWait {
-        reached ? .airplaneOff : slow && onlyMobile ? .airplaneOn : .connecting
+    /// `asking` is true once the local VPN is up: it can’t start in Airplane Mode, so nobody is asked sooner.
+    static func now(reached: Bool, asking: Bool, wifi: Bool, mobile: Bool) -> StartWait {
+        if reached { return .airplaneOff }
+        guard asking, !wifi else { return .connecting }
+        return mobile ? .airplaneOn : .airplaneWait
     }
     var title: String {
         switch self {
         case .connecting: "Getting ready…"
         case .airplaneOn: "Turn on Airplane Mode"
+        case .airplaneWait: "Connecting…"
         case .airplaneOff: "Turn off Airplane Mode"
         }
     }
     var detail: String {
         switch self {
         case .connecting: "Keep your iPhone upright while Opalo connects."
-        case .airplaneOn: "iOS blocks phone control while you’re on mobile data. Turn on Airplane Mode in Control Center for a moment, or join Wi-Fi."
-        case .airplaneOff: "Opalo is connected to this iPhone. It needs the internet to start."
+        case .airplaneOn: "Swipe down from the top right corner to open Control Center. Joining Wi-Fi works too."
+        case .airplaneWait: "Leave Airplane Mode on for a moment."
+        case .airplaneOff: "Opalo is connected. Your session starts when you’re back online."
         }
     }
+    var step: AwayStep { self == .airplaneOff ? .airplaneOff : .airplaneOn }
 }

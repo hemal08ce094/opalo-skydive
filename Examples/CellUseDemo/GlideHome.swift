@@ -29,10 +29,18 @@ struct GlideHome: View {
     @State private var live = GlideLive()
     @AppStorage("glide.connectedOnce") private var returning = false
     @State private var reconnect: Task<Void,Never>?
-    @State private var slow = false
+    @State private var asking = false
+    /// This start began, or got stuck, without Wi-Fi.
+    @State private var away = false
     @State private var reached = false
     private let network = PhoneNetwork.shared
-    private var wait: StartWait { .now(reached:reached,slow:slow,onlyMobile:network.onlyMobile) }
+    private var wait: StartWait { .now(reached:reached,asking:asking,wifi:network.wifi,mobile:network.mobile) }
+    /// The steps to show, if this phone needs them now.
+    private var awayStep: AwayStep? {
+        guard ready, canStart, !live.active, !account.busy else { return nil }
+        if reconnect != nil { return away && (!network.wifi || reached) ? wait.step : nil }
+        return network.onlyMobile ? .start : nil
+    }
     @AppStorage(Engine.preference) private var engine = Engine.standard
     /// Providers the owner has already agreed to share with.
     @AppStorage("engine.consent") private var agreed = ""
@@ -119,6 +127,7 @@ struct GlideHome: View {
     }
     private var startHint: String {
         switch engine {
+        case _ where !network.online && engine != .onDevice: "You’re offline. Turn off Airplane Mode or join Wi-Fi, then tap Start."
         case .onDevice: "Apple’s model runs here. Your screen and voice stay on this iPhone."
         case .chatGPT: "Starting a session shares your screen and microphone with OpenAI."
         default: "\(engine.privacy)."
@@ -207,8 +216,14 @@ struct GlideHome: View {
         problem = ""
         let tap = ProcessInfo.processInfo.systemUptime
         reconnect = Task { @MainActor in
-            let patience = Task { try await Task.sleep(for:.seconds(4)); slow = true }
-            defer { patience.cancel(); slow = false; reconnect = nil }
+            away = network.onlyMobile
+            let patience = Task {
+                try await Task.sleep(for:.seconds(away ? 2 : 4))
+                while model.localConnection.status != .connected { try await Task.sleep(for:.milliseconds(200)) }
+                asking = true
+                if network.onlyMobile { away = true }
+            }
+            defer { patience.cancel(); asking = false; away = false; reconnect = nil }
             do {
                 guard !Task.isCancelled else { failed(abandoned,since:tap); return }
                 let meter = Task { engine.usesAccount ? await account.usage() : nil }
@@ -237,7 +252,7 @@ struct GlideHome: View {
                         problem = "Opalo couldn’t verify your pairing. Open Settings, then Phone control to pair again."
                     case .developerModeDisabled: problem = "Turn on Developer Mode in Settings under Privacy & Security."
                     case .deviceLocked: problem = "Unlock this iPhone and try again."
-                    default: problem = network.onlyMobile ? "iOS blocks phone control on mobile data alone. Join Wi-Fi, or turn on Airplane Mode and tap Start." : "Opalo couldn’t reach this iPhone. Check Wi-Fi and tap Start to retry."
+                    default: problem = network.onlyMobile ? "Opalo couldn’t connect. Tap Start and turn on Airplane Mode when it asks, or join Wi-Fi." : "Opalo couldn’t reach this iPhone. Check Wi-Fi and tap Start to retry."
                     }
                 }
             }
@@ -246,7 +261,7 @@ struct GlideHome: View {
 
     var body: some View {
         GeometryReader { geo in
-            let compact = geo.size.height < 690 || textSize >= .xxLarge
+            let compact = geo.size.height < (awayStep == nil ? 690 : 780) || textSize >= .xxLarge
             let content = VStack(spacing:0) {
                 HStack(spacing:7) { Image("SkydiveMark").resizable().frame(width:28,height:28).accessibilityHidden(true); Text("Opalo: Skydive").lineLimit(1).minimumScaleFactor(0.7) }.font(.title2.bold()).padding(.top,compact ? 16 : 26)
                     .frame(maxWidth:.infinity)
@@ -283,6 +298,7 @@ struct GlideHome: View {
                     .animation(reduceMotion ? nil : .easeInOut(duration:0.2),value:subtitle)
                     .font(.body).lineSpacing(3).foregroundStyle(ink.opacity(0.73))
                     .frame(maxWidth:320).fixedSize(horizontal:false,vertical:true).padding(.top,12)
+                if let awayStep { AwayGuide(step:awayStep,needsInternet:engine != .onDevice).padding(.top,20) }
                 if live.note != nil && !live.quietInput {
                     let isStep = step != nil
                     Button {
@@ -316,7 +332,7 @@ struct GlideHome: View {
                             .background(raised,in:Capsule())
                     }.buttonStyle(.plain).padding(.top,22)
                 }
-                if !live.active && !account.busy && reconnect == nil, let last = RunLog.shared.runs.last, !last.steps.isEmpty {
+                if !live.active && !account.busy && reconnect == nil && awayStep == nil, let last = RunLog.shared.runs.last, !last.steps.isEmpty {
                     Button { inbox.open() } label: {
                         Label("See what I did and why",systemImage:"list.bullet.indent").font(.subheadline.weight(.semibold))
                             .padding(.horizontal,20).frame(minHeight:46).background(raised,in:Capsule())
@@ -362,7 +378,7 @@ struct GlideHome: View {
                 }
                 Color.clear.frame(height:compact ? 12 : 30).accessibilityHidden(true)
             }.padding(.horizontal,24)
-            if textSize.isAccessibilitySize {
+            if textSize.isAccessibilitySize || (compact && awayStep != nil) {
                 ScrollView { content.frame(minHeight:geo.size.height) }
                     .scrollBounceBehavior(.basedOnSize)
             } else {

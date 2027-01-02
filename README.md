@@ -89,6 +89,19 @@ Return to Opalo and tap **Done** when the screen and touch checks finish. Future
 </details>
 
 <details>
+<summary><strong>Start without Wi-Fi</strong></summary>
+
+Pair on Wi-Fi first. After that, Opalo can start on mobile data. iOS refuses the local connection while the phone has only mobile data, so Opalo shows these steps when it sees no Wi-Fi:
+
+1. Tap **Start session**.
+2. When Opalo asks, turn on Airplane Mode in Control Center.
+3. When it says it’s connected, turn Airplane Mode off. The session then starts by itself.
+
+A session started on Wi-Fi can carry on when you move to mobile data. This is tested on one iPhone 16 Pro so far, and isn’t in the TestFlight beta yet.
+
+</details>
+
+<details>
 <summary><strong>Using Tailscale or another VPN?</strong></summary>
 
 Opalo’s [embedded tunnel](Docs/embedded-tunnel.md) routes phone-control traffic back to the iPhone. Activating it can disconnect another VPN, including Tailscale. Stopping voice control leaves the tunnel available for the next session.

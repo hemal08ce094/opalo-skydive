@@ -160,10 +160,13 @@ enum NEVPNStatus: Int { case connected = 3, disconnected = 1, disconnecting = 5 
         try await search.value
         precondition(away.readyToStream)
         // The words follow the network, and never ask for Airplane Mode on Wi-Fi.
-        precondition(StartWait.now(reached:false,slow:false,onlyMobile:true) == .connecting)
-        precondition(StartWait.now(reached:false,slow:true,onlyMobile:true) == .airplaneOn)
-        precondition(StartWait.now(reached:false,slow:true,onlyMobile:false) == .connecting)
-        precondition(StartWait.now(reached:true,slow:true,onlyMobile:false) == .airplaneOff)
+        func wait(_ reached: Bool, _ asking: Bool, _ wifi: Bool, _ mobile: Bool) -> StartWait { .now(reached:reached,asking:asking,wifi:wifi,mobile:mobile) }
+        precondition(wait(false,false,false,true) == .connecting)
+        precondition(wait(false,true,false,true) == .airplaneOn)
+        precondition(wait(false,true,false,false) == .airplaneWait)
+        precondition(wait(false,true,true,true) == .connecting)
+        precondition(wait(true,true,false,false) == .airplaneOff)
+        precondition(AwayStep.start < wait(false,true,false,true).step && wait(false,true,false,false).step < wait(true,true,false,false).step)
         print("Reconnect, cancellation and repeated screenshot sessions passed")
     }
 }
