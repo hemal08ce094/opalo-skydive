@@ -552,7 +552,7 @@ private final class Events: NSObject, RTCDataChannelDelegate {
         feedback = NavigationFeedback()
         diagnostics.onFinish = { [engine] in UsageStats.shared.ended($0,engine) }
         diagnostics.start(at:origin,tappedAt:tappedAt)
-        UsageStats.shared.count("session_started",["engine":.text(engine.rawValue)])
+        UsageStats.shared.count("session_started",["engine":.text(engine.rawValue),"network":.text(PhoneNetwork.shared.word)])
         usageAccount = account
         diagnostics.measureStart(meter)
         failure = .connectionFailed

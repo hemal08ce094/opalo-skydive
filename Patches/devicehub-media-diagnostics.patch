@@ -1077,3 +1077,53 @@
              let orientation: ScreenOrientation =
                  screenshot.pixelSize.height >= screenshot.pixelSize.width
                      ? .portrait
+--- a/Packages/DeviceHubKit/Sources/DeviceHubTransport/RemotePairingBonjourTransport.swift
++++ b/Packages/DeviceHubKit/Sources/DeviceHubTransport/RemotePairingBonjourTransport.swift
+@@ -414,6 +414,47 @@
+         for event in pendingEvents {
+             await receiveBrowserEvent(event, token: token)
+         }
++        Task { [weak self] in
++            try? await Task.sleep(for: .milliseconds(1200))
++            await self?.assumeLocalPhone(token: token)
++        }
++    }
++
++    /// Bonjour is silent without Wi-Fi, but the phone's own service may still answer
++    /// over the local tunnel. An announcement is only a random name and a tag made from
++    /// the saved pairing, so make one. Pair Verify still decides whether it is the phone.
++    func assumeLocalPhone(token: UUID) async {
++        guard
++            let state = browsingState,
++            state.token == token,
++            state.servicesByName.keys.allSatisfy({ resolvedDeviceID(for: $0, state: state) == nil }),
++            // With several pairings, a tag can't tell which one is this phone.
++            state.knownDevices.count == 1,
++            !claimedDeviceIDs.contains(state.knownDevices[0].deviceID)
++        else {
++            return
++        }
++        let identifier = UUID().uuidString
++        let tag = state.knownDevices[0].authTag(for: identifier)
++        guard
++            let endpoint = try? NativeResolvedEndpoint(
++                family: .ipv4, address: Data([10, 7, 0, 1]), scopeID: 0, port: 49152),
++            let record = try? RemotePairingTXTCodec.encode([
++                RemotePairingTXTEntry(key: .identifier, value: identifier),
++                RemotePairingTXTEntry(key: .authTag, value: tag.base64EncodedString()),
++                RemotePairingTXTEntry(key: .flags, value: "0"),
++                RemotePairingTXTEntry(key: .version, value: "26"),
++                RemotePairingTXTEntry(key: .minimumVersion, value: "8")
++            ])
++        else {
++            return
++        }
++        await handleResolved(
++            BonjourResolvedServiceSnapshot(
++                serviceName: identifier, hostName: "this-iphone.local.", port: 49152,
++                resolvedEndpoints: [endpoint], txtRecord: record),
++            token: token
++        )
+     }
+ 
+     private func receiveBrowserEvent(

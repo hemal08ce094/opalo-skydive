@@ -130,7 +130,7 @@ The [build script](Scripts/build-macos.sh) fetches the pinned dependencies, buil
 
 - **Your controls** · Use **Settings → Ask before sharing next time** to restore the confirmation. Signing out removes the saved ChatGPT session.
 - **Your data** · Requests, replies and run reports stay on this iPhone until you delete them.
-- **Usage statistics** · The TestFlight beta sends anonymous counts to PostHog: where setup, sessions or requests fail, how long they took, crashes, and your iPhone model, iOS version and language. They never include what you say, app names, messages or anything on screen. Turn them off in **Settings → Share anonymous usage statistics**. Builds you make yourself send nothing.
+- **Usage statistics** · The TestFlight beta sends anonymous counts to PostHog: where setup, sessions or requests fail, how long they took, whether you were on Wi-Fi or mobile data, crashes, and your iPhone model, iOS version and language. They never include what you say, app names, messages or anything on screen. Turn them off in **Settings → Share anonymous usage statistics**. Builds you make yourself send nothing.
 - **Your safety** · A tap can still hit the wrong target. Supervise actions, silence sensitive notifications and pause before opening private screens.
 
 [Using Opalo](Docs/using-opalo.md) covers the Action Button, replies, run reports, opening apps and how it works inside.

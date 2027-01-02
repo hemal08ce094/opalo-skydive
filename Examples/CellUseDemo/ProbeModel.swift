@@ -280,6 +280,7 @@ final class ProbeModel {
     @ObservationIgnored private var calculatorArmed = false
 
     var hasSession: Bool { session != nil }
+    var awayFromWiFi: Bool { !PhoneNetwork.shared.wifi }
     var canStart: Bool { initialized && !pairing && !connecting && !closing && !hasSession && !applyingRoute && !continuedWork.pending }
 
     var canStartExtended: Bool {

@@ -110,7 +110,8 @@ enum GlideReconnectError: Error {
                         // going away. Start it afresh once, then check it on every search.
                         searches += 1
                         SessionTrace.add("search \(searches) found no phone, vpn \(localConnection.status.rawValue)")
-                        if searches == 1 { localConnection.disconnect() }
+                        // A VPN stopped without a network may not start again.
+                        if searches == 1 && !awayFromWiFi { localConnection.disconnect() }
                         try? await localConnection.connect(displayName:"Opalo")
                     }
                     refusals = refused

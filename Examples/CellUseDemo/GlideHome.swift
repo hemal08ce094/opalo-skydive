@@ -29,6 +29,10 @@ struct GlideHome: View {
     @State private var live = GlideLive()
     @AppStorage("glide.connectedOnce") private var returning = false
     @State private var reconnect: Task<Void,Never>?
+    @State private var slow = false
+    @State private var reached = false
+    private let network = PhoneNetwork.shared
+    private var wait: StartWait { .now(reached:reached,slow:slow,onlyMobile:network.onlyMobile) }
     @AppStorage(Engine.preference) private var engine = Engine.standard
     /// Providers the owner has already agreed to share with.
     @AppStorage("engine.consent") private var agreed = ""
@@ -75,7 +79,7 @@ struct GlideHome: View {
         }
     }
     private var title: String {
-        if reconnect != nil { return "Getting ready…" }
+        if reconnect != nil { return wait.title }
         if live.connected {
             if let issue = live.issue { return issue.title }
             if live.paused { return "Paused" }
@@ -96,7 +100,7 @@ struct GlideHome: View {
         return canStart ? "Ready to dive?" : "Connect this iPhone"
     }
     private var subtitle: String {
-        if reconnect != nil { return "Keep your iPhone upright while Opalo connects." }
+        if reconnect != nil { return wait.detail }
         if let issue = live.issue { return issue.hint }
         if live.active, live.quietInput || live.paused { return live.message }
         if let step { return step.why.isEmpty ? step.title : "\(step.title)\n\(step.why)" }
@@ -152,10 +156,12 @@ struct GlideHome: View {
     /// The phone’s own service sometimes refuses the first connection, so a plain failure is tried again.
     private func reachPhone() async throws {
         for attempt in 1...4 {
+            let began = ContinuousClock.now
             do { return try await model.restorePhone() }
             catch {
                 SessionTrace.add("connect \(attempt): \(error) | \(String(describing:model.lastFailure))")
                 switch error as? GlideReconnectError {
+                case .tunnel where !network.wifi && (network.online || attempt < 2): break // The VPN can stumble while the network changes.
                 case .pairing, .choose, .tunnel, .portrait: throw error
                 default: break
                 }
@@ -163,39 +169,66 @@ struct GlideHome: View {
                 case .needsPairing, .corruptPairingRecord, .peerAuthenticationFailed, .developerModeDisabled, .deviceLocked: throw error
                 default: break
                 }
-                guard attempt < 4, !Task.isCancelled, phase == .active else { throw error }
+                // A full search already took its time. Search again only for someone switching networks.
+                guard attempt < 4, !Task.isCancelled, phase == .active,
+                      !network.wifi || began.duration(to:.now) < .seconds(30) else { throw error }
                 if !model.closing { await model.stop() }
                 try await Task.sleep(for:.seconds(Double(attempt)*1.5))
             }
         }
     }
 
-    private func failed(_ reason: String) { UsageStats.shared.count("session_failed",["engine":.text(engine.rawValue),"reason":.text(reason)]) }
+    /// With a phone connected in Airplane Mode, hold on until the internet is back.
+    private func waitForInternet() async throws {
+        guard engine != .onDevice, !network.online else { return }
+        reached = true
+        defer { reached = false }
+        let deadline = ContinuousClock.now.advanced(by:.seconds(90))
+        while !network.online || UIApplication.shared.applicationState != .active {
+            guard ContinuousClock.now < deadline else { throw GlideReconnectError.network }
+            try await Task.sleep(for:.milliseconds(200))
+        }
+        SessionTrace.add("internet back, wifi \(network.wifi), streaming \(model.readyToStream)")
+        // The switch can end the phone’s connection. Look once more before starting.
+        try await Task.sleep(for:.seconds(1))
+        if !model.readyToStream { try await reachPhone() }
+    }
+
+    /// Every Start that doesn’t become a session is counted, including one the person gave up on.
+    private func failed(_ reason: String, since tap: TimeInterval? = nil) {
+        var details: [String:UsageStats.Value] = ["engine":.text(engine.rawValue),"reason":.text(reason),"network":.text(network.word)]
+        if let tap { details["seconds"] = .number(Int(ProcessInfo.processInfo.systemUptime-tap)) }
+        UsageStats.shared.count("session_failed",details)
+    }
+    private var abandoned: String { UIApplication.shared.applicationState == .background ? "left_app" : "cancelled" }
 
     private func startSession() {
         guard reconnect == nil, !live.active, ready else { return }
         problem = ""
         let tap = ProcessInfo.processInfo.systemUptime
         reconnect = Task { @MainActor in
-            defer { reconnect = nil }
+            let patience = Task { try await Task.sleep(for:.seconds(4)); slow = true }
+            defer { patience.cancel(); slow = false; reconnect = nil }
             do {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled else { failed(abandoned,since:tap); return }
                 let meter = Task { engine.usesAccount ? await account.usage() : nil }
-                do { try await reachPhone() }
+                do { try await reachPhone(); try await waitForInternet() }
                 catch { meter.cancel(); throw error }
                 guard !Task.isCancelled, phase == .active, !model.backgrounded, ready else {
                     meter.cancel()
+                    failed(abandoned,since:tap)
                     if !model.closing { await model.stop() }
                     return
                 }
                 live.start(model,account,meter:meter,tappedAt:tap)
             } catch {
-                guard !Task.isCancelled else { return }
-                failed(error is GlideReconnectError ? "connect_\(error)" : model.failureWord ?? "unreachable")
+                guard !Task.isCancelled else { failed(abandoned,since:tap); return }
+                let reachedOffline = model.initialized && !network.online
+                failed(error is GlideReconnectError ? "connect_\(error)" : model.failureWord ?? "unreachable",since:tap)
                 switch error as? GlideReconnectError {
                 case .pairing, .choose: setup = true
-                case .tunnel: problem = "Opalo couldn’t start its local VPN. Check for another active VPN and try again."
-                case .network: problem = "Check Wi-Fi and Opalo’s Local Network permission, then try again."
+                case .tunnel: problem = network.online ? "Opalo couldn’t start its local VPN. Check for another active VPN and try again." : "Opalo can’t start without a network. Turn off Airplane Mode and tap Start."
+                case .network: problem = reachedOffline ? "Opalo connected, but the internet didn’t come back. Turn off Airplane Mode and try again." : "Check Wi-Fi and Opalo’s Local Network permission, then try again."
                 case .portrait: problem = "Hold your iPhone upright and tap Start again."
                 case .busy: problem = "Phone control is busy. Try again in a moment."
                 default:
@@ -204,7 +237,7 @@ struct GlideHome: View {
                         problem = "Opalo couldn’t verify your pairing. Open Settings, then Phone control to pair again."
                     case .developerModeDisabled: problem = "Turn on Developer Mode in Settings under Privacy & Security."
                     case .deviceLocked: problem = "Unlock this iPhone and try again."
-                    default: problem = "Opalo couldn’t reach this iPhone. Check Wi-Fi and tap Start to retry."
+                    default: problem = network.onlyMobile ? "iOS blocks phone control on mobile data alone. Join Wi-Fi, or turn on Airplane Mode and tap Start." : "Opalo couldn’t reach this iPhone. Check Wi-Fi and tap Start to retry."
                     }
                 }
             }

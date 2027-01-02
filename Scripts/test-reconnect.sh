@@ -56,6 +56,7 @@ enum NEVPNStatus: Int { case connected = 3, disconnected = 1, disconnecting = 5 
     var devices = [DeviceSummary(id:.init(rawValue:"one"))]
     var opened:String?
     var fail = false
+    var awayFromWiFi = false
     var status = NEVPNStatus.connected
     var stops = 0
     /// Attempts that fail before one works, checks the phone turns down, and a picture that never comes.
@@ -147,9 +148,25 @@ enum NEVPNStatus: Int { case connected = 3, disconnected = 1, disconnecting = 5 
         let begun = ContinuousClock.now
         do { try await old.restorePhone(); fatalError() } catch GlideReconnectError.pairing {}
         precondition(old.attempts == 0 && begun.duration(to:.now) < .seconds(15))
+        precondition(old.localConnection.stops == 1)
+        // Off Wi-Fi, the VPN is left running: it may not start again without a network.
+        let away = ProbeModel()
+        away.awayFromWiFi = true
+        away.devices[0].reachability = .unavailable
+        let search = Task { try await away.restorePhone() }
+        try await Task.sleep(for:.seconds(7))
+        precondition(away.searches == 1 && away.localConnection.stops == 0)
+        away.devices[0].reachability = .reachable
+        try await search.value
+        precondition(away.readyToStream)
+        // The words follow the network, and never ask for Airplane Mode on Wi-Fi.
+        precondition(StartWait.now(reached:false,slow:false,onlyMobile:true) == .connecting)
+        precondition(StartWait.now(reached:false,slow:true,onlyMobile:true) == .airplaneOn)
+        precondition(StartWait.now(reached:false,slow:true,onlyMobile:false) == .connecting)
+        precondition(StartWait.now(reached:true,slow:true,onlyMobile:false) == .airplaneOff)
         print("Reconnect, cancellation and repeated screenshot sessions passed")
     }
 }
 SWIFT
-swiftc -swift-version 6 "$tmp/reconnect.swift" Examples/CellUseDemo/ScreenShape.swift "$tmp/test.swift" -o "$tmp/test"
+swiftc -swift-version 6 "$tmp/reconnect.swift" Examples/CellUseDemo/ScreenShape.swift Examples/CellUseDemo/PhoneNetwork.swift "$tmp/test.swift" -o "$tmp/test"
 "$tmp/test"
